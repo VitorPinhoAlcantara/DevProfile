@@ -10,7 +10,7 @@ services:
     restart: unless-stopped
     ports:
       # The Cloudflare Zero Trust tunnel already points at this port (same as the old site).
-      - '${PUBLIC_BIND:-0.0.0.0}:${PUBLIC_PORT:-7635}:80'
+      - '${PUBLIC_BIND:-127.0.0.1}:${PUBLIC_PORT:-7635}:80'
     volumes:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
