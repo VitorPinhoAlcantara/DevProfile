@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { CvReport, Locale } from '@devprofile/shared';
+import type { CvReport, Locale, PortfolioContent } from '@devprofile/shared';
 import { exportPortfolio } from '../content/export-portfolio.js';
 import { LinksService } from '../links/links.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { checkCv } from './cv-checks.js';
-import { buildCvData, type CvData } from './cv-data.js';
+import { buildCvData, type CvData, type CvLinker } from './cv-data.js';
 import { renderCvDocx } from './cv-docx.js';
 import { renderCvPdf } from './cv-renderer.js';
 
@@ -42,7 +42,28 @@ export class CvService {
   }
 
   async report(locale: Locale): Promise<CvReport> {
-    const generated = await this.generate(locale);
+    return this.reportOf(await this.generate(locale), locale);
+  }
+
+  async preview(
+    content: PortfolioContent,
+    locale: Locale,
+    format: 'pdf' | 'docx',
+  ) {
+    const generated = await this.renderUnsaved(content, locale);
+    return format === 'pdf' ? generated.pdf : renderCvDocx(generated.data);
+  }
+
+  async previewReport(content: PortfolioContent, locale: Locale) {
+    return this.reportOf(await this.renderUnsaved(content, locale), locale);
+  }
+
+  private async renderUnsaved(content: PortfolioContent, locale: Locale) {
+    const { linker } = await this.links.cvLinker(undefined, locale);
+    return this.render(content, locale, linker);
+  }
+
+  private reportOf(generated: Generated, locale: Locale): Promise<CvReport> {
     generated.report ??= checkCv(
       generated.pdf,
       generated.pages,
@@ -76,13 +97,11 @@ export class CvService {
     const cached = this.cache.get(key);
     if (cached) return cached;
 
-    const data = buildCvData(
+    const generated = this.render(
       await exportPortfolio(this.prisma),
       locale,
       linker,
     );
-    const { pdf, pages } = renderCvPdf(data);
-    const generated: Generated = { data, pdf, pages, generatedAt: new Date() };
 
     // Only the current version is worth keeping.
     for (const old of this.cache.keys()) {
@@ -91,5 +110,15 @@ export class CvService {
     }
     this.cache.set(key, generated);
     return generated;
+  }
+
+  private render(
+    content: PortfolioContent,
+    locale: Locale,
+    linker: CvLinker | undefined,
+  ): Generated {
+    const data = buildCvData(content, locale, linker);
+    const { pdf, pages } = renderCvPdf(data);
+    return { data, pdf, pages, generatedAt: new Date() };
   }
 }

@@ -93,6 +93,7 @@ export class ContentAdminService {
     expectedVersion: string | null,
     actor: User,
     action: 'UPDATE' | 'RESTORE' = 'UPDATE',
+    tokenName: string | null = null,
   ) {
     if (
       expectedVersion !== null &&
@@ -113,6 +114,7 @@ export class ContentAdminService {
     await this.prisma.auditLog.create({
       data: {
         actorId: actor.id,
+        tokenName,
         action,
         entity: AUDIT_ENTITY,
         entityId: '1',
@@ -135,7 +137,10 @@ export class ContentAdminService {
       id: entry.id,
       action: entry.action === 'RESTORE' ? 'RESTORE' : 'UPDATE',
       createdAt: entry.createdAt.toISOString(),
-      actor: entry.actor?.email ?? null,
+      actor:
+        entry.actor && entry.tokenName
+          ? `${entry.actor.email} (token ${entry.tokenName})`
+          : (entry.actor?.email ?? null),
       changed: changedSections(
         entry.before as PortfolioContent | null,
         entry.after as PortfolioContent | null,
@@ -147,7 +152,7 @@ export class ContentAdminService {
     }));
   }
 
-  async restore(entryId: string, actor: User) {
+  async restore(entryId: string, actor: User, tokenName: string | null) {
     const entry = await this.prisma.auditLog.findFirst({
       where: { id: entryId, entity: AUDIT_ENTITY },
     });
@@ -166,7 +171,7 @@ export class ContentAdminService {
         'Esse registro é de uma versão antiga do formato e não pode ser restaurado.',
       );
     }
-    return this.save(snapshot.data, null, actor, 'RESTORE');
+    return this.save(snapshot.data, null, actor, 'RESTORE', tokenName);
   }
 
   private async currentVersion() {

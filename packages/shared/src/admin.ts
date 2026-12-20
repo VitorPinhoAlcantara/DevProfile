@@ -225,3 +225,30 @@ export const shortLinkSchema = shortLinkInputSchema
   })
   .meta({ id: 'ShortLink' });
 export type ShortLink = z.infer<typeof shortLinkSchema>;
+
+export const apiTokenSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    createdAt: z.iso.datetime(),
+    expiresAt: z.iso.datetime(),
+    lastUsedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ApiToken' });
+export type ApiToken = z.infer<typeof apiTokenSchema>;
+
+export const apiTokenInputSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Dê um nome ao token.').max(60),
+    days: z.number().int().min(1).max(365).default(90),
+  })
+  .meta({ id: 'ApiTokenInput' });
+export type ApiTokenInput = z.input<typeof apiTokenInputSchema>;
+
+export const createdApiTokenSchema = apiTokenSchema
+  .extend({ token: z.string() })
+  .meta({ id: 'CreatedApiToken' });
+
+export const cvPreviewInputSchema = z
+  .object({ content: portfolioSchema })
+  .meta({ id: 'CvPreviewInput' });

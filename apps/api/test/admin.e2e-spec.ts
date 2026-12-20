@@ -8,6 +8,8 @@ import {
   type AdminContent,
   adminContentSchema,
   apiErrorSchema,
+  createdApiTokenSchema,
+  cvReportSchema,
   historyEntrySchema,
   mediaItemSchema,
   totpSetupSchema,
@@ -290,6 +292,78 @@ describe('admin API (e2e)', () => {
       expect(
         await prisma.contactMessage.count({ where: { id: created.id } }),
       ).toBe(0);
+    });
+  });
+
+  describe('API tokens', () => {
+    it('lets a script edit content with a Bearer token, but not the account', async () => {
+      const created = createdApiTokenSchema.parse(
+        (
+          await authed
+            .post('/api/admin/auth/tokens')
+            .send({ name: 'claude', days: 7 })
+            .expect(201)
+        ).body,
+      );
+      const bearer = { Authorization: `Bearer ${created.token}` };
+
+      const listed = await authed.get('/api/admin/auth/tokens').expect(200);
+      expect(listed.body).toEqual([
+        expect.objectContaining({ id: created.id, name: 'claude' }),
+      ]);
+      expect(JSON.stringify(listed.body)).not.toContain(created.token);
+
+      const { content, version } = adminContentSchema.parse(
+        (await http().get('/api/admin/content').set(bearer).expect(200)).body,
+      );
+      content.profile.headline.pt = 'Editado por token';
+      await http()
+        .put('/api/admin/content')
+        .set(bearer)
+        .send({ content, version })
+        .expect(200);
+      const history = await authed.get('/api/admin/history').expect(200);
+      expect(history.body[0].actor).toBe(`${EMAIL} (token claude)`);
+
+      for (const path of [
+        '/api/admin/auth/tokens',
+        '/api/admin/auth/password',
+      ]) {
+        const res = await http().post(path).set(bearer).send({}).expect(403);
+        expect(res.body.error.code).toBe('API_TOKEN_NOT_ALLOWED');
+      }
+
+      await authed.delete(`/api/admin/auth/tokens/${created.id}`).expect(204);
+      await http().get('/api/admin/content').set(bearer).expect(401);
+    });
+
+    it('previews the CV from unsaved content', async () => {
+      const { content, version } = adminContentSchema.parse(
+        (await authed.get('/api/admin/content').expect(200)).body,
+      );
+      content.experiences = [];
+
+      const report = cvReportSchema.parse(
+        (
+          await authed
+            .post('/api/admin/cv/preview/report?lang=pt-BR')
+            .send({ content })
+            .expect(200)
+        ).body,
+      );
+      expect(report.checks.length).toBeGreaterThan(0);
+
+      const pdf = await authed
+        .post('/api/admin/cv/preview?format=pdf')
+        .send({ content })
+        .expect(200);
+      expect(pdf.headers['content-type']).toBe('application/pdf');
+
+      const after = adminContentSchema.parse(
+        (await authed.get('/api/admin/content').expect(200)).body,
+      );
+      expect(after.version).toBe(version);
+      expect(after.content.experiences.length).toBeGreaterThan(0);
     });
   });
 

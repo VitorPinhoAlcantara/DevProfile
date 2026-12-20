@@ -1,0 +1,3 @@
+ALTER TABLE "Session" ADD COLUMN "name" TEXT;
+
+ALTER TABLE "AuditLog" ADD COLUMN "tokenName" TEXT;

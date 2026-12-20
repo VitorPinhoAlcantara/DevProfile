@@ -29,7 +29,7 @@ import {
   saveContentInputSchema,
   savedContentSchema,
 } from '@devprofile/shared';
-import { AdminGuard, CurrentAdmin } from '../auth/admin.guard.js';
+import { AdminGuard, ApiTokenName, CurrentAdmin } from '../auth/admin.guard.js';
 import { ApiException } from '../common/api.exception.js';
 import { ApiRoute } from '../common/api-route.decorator.js';
 import { ValidBody, ValidParams } from '../common/validation.js';
@@ -174,8 +174,15 @@ export class AdminController {
     @ValidBody(saveContentInputSchema)
     input: z.infer<typeof saveContentInputSchema>,
     @CurrentAdmin() user: User,
+    @ApiTokenName() tokenName: string | null,
   ) {
-    return this.content.save(input.content, input.version, user);
+    return this.content.save(
+      input.content,
+      input.version,
+      user,
+      'UPDATE',
+      tokenName,
+    );
   }
 
   @Get('history')
@@ -208,8 +215,9 @@ export class AdminController {
   restore(
     @ValidParams(idParams) { id }: z.infer<typeof idParams>,
     @CurrentAdmin() user: User,
+    @ApiTokenName() tokenName: string | null,
   ) {
-    return this.content.restore(id, user);
+    return this.content.restore(id, user, tokenName);
   }
 
   @Get('media')

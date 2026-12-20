@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { User } from '../generated/prisma/client.js';
+import type { Session, User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hashToken, newSessionToken } from './crypto.js';
 
@@ -28,7 +28,34 @@ export class SessionsService {
     return token;
   }
 
-  async findUser(token: string): Promise<User | null> {
+  async createApiToken(userId: string, name: string, days: number) {
+    const token = newSessionToken();
+    const session = await this.prisma.session.create({
+      data: {
+        tokenHash: hashToken(token),
+        name,
+        userId,
+        expiresAt: new Date(Date.now() + days * 24 * 60 * 60 * 1000),
+      },
+    });
+    return { token, session };
+  }
+
+  listApiTokens(userId: string) {
+    return this.prisma.session.findMany({
+      where: { userId, name: { not: null }, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async revokeApiToken(userId: string, id: string) {
+    const { count } = await this.prisma.session.deleteMany({
+      where: { id, userId, name: { not: null } },
+    });
+    return count > 0;
+  }
+
+  async find(token: string): Promise<(Session & { user: User }) | null> {
     const session = await this.prisma.session.findUnique({
       where: { tokenHash: hashToken(token) },
       include: { user: true },
@@ -44,7 +71,7 @@ export class SessionsService {
         data: { lastSeenAt: new Date() },
       });
     }
-    return session.user;
+    return session;
   }
 
   async revoke(token: string) {

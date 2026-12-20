@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -15,6 +16,9 @@ import {
   type AdminMe,
   adminMeSchema,
   apiErrorSchema,
+  apiTokenInputSchema,
+  apiTokenSchema,
+  createdApiTokenSchema,
   type ChangePasswordInput,
   changePasswordInputSchema,
   type LoginInput,
@@ -23,15 +27,20 @@ import {
   totpEnableInputSchema,
   totpSetupSchema,
 } from '@devprofile/shared';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { ApiException } from '../common/api.exception.js';
 import { ApiRoute } from '../common/api-route.decorator.js';
 import { clientIp } from '../common/client-ip.js';
 import { ClientIpThrottlerGuard } from '../common/throttling.js';
-import { ValidBody } from '../common/validation.js';
-import type { User } from '../generated/prisma/client.js';
+import { ValidBody, ValidParams } from '../common/validation.js';
+import type { Session, User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { AdminGuard, CurrentAdmin, SessionToken } from './admin.guard.js';
+import {
+  AdminGuard,
+  CurrentAdmin,
+  SessionOnly,
+  SessionToken,
+} from './admin.guard.js';
 import {
   decrypt,
   encrypt,
@@ -61,6 +70,14 @@ const cookieOptions = (): CookieOptions => ({
     process.env.NODE_ENV === 'production' &&
     process.env.COOKIE_SECURE !== 'false',
   path: '/api',
+});
+
+const toApiToken = (session: Session) => ({
+  id: session.id,
+  name: session.name ?? '',
+  createdAt: session.createdAt.toISOString(),
+  expiresAt: session.expiresAt.toISOString(),
+  lastUsedAt: session.lastSeenAt.toISOString(),
 });
 
 const invalidCredentials = () =>
@@ -168,6 +185,7 @@ export class AuthController {
   }
 
   @Post('password')
+  @SessionOnly()
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AdminGuard)
   @ApiRoute({
@@ -195,6 +213,7 @@ export class AuthController {
   }
 
   @Post('totp/setup')
+  @SessionOnly()
   @UseGuards(AdminGuard)
   @ApiRoute({
     summary: 'Começar a configurar o 2FA',
@@ -228,6 +247,7 @@ export class AuthController {
   }
 
   @Post('totp/enable')
+  @SessionOnly()
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AdminGuard)
   @ApiRoute({
@@ -251,6 +271,7 @@ export class AuthController {
   }
 
   @Post('totp/disable')
+  @SessionOnly()
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AdminGuard)
   @ApiRoute({
@@ -273,5 +294,73 @@ export class AuthController {
       where: { id: user.id },
       data: { totpSecret: null, totpEnabledAt: null },
     });
+  }
+
+  @Get('tokens')
+  @UseGuards(AdminGuard)
+  @SessionOnly()
+  @ApiRoute({
+    summary: 'Tokens de API',
+    description: 'Tokens ativos para scripts e agentes de IA.',
+    tags: ['Admin · Conta'],
+    responses: {
+      200: { description: 'Tokens ativos', schema: z.array(apiTokenSchema) },
+      401: unauthorized,
+    },
+  })
+  async listTokens(@CurrentAdmin() user: User) {
+    return (await this.sessions.listApiTokens(user.id)).map(toApiToken);
+  }
+
+  @Post('tokens')
+  @UseGuards(AdminGuard)
+  @SessionOnly()
+  @ApiRoute({
+    summary: 'Criar token de API',
+    description:
+      'O valor do token aparece só nesta resposta. Use como `Authorization: Bearer <token>`. Tokens não acessam as rotas de conta.',
+    tags: ['Admin · Conta'],
+    responses: {
+      201: { description: 'Token criado', schema: createdApiTokenSchema },
+      401: unauthorized,
+    },
+  })
+  async createToken(
+    @ValidBody(apiTokenInputSchema)
+    input: z.infer<typeof apiTokenInputSchema>,
+    @CurrentAdmin() user: User,
+  ) {
+    const { token, session } = await this.sessions.createApiToken(
+      user.id,
+      input.name,
+      input.days,
+    );
+    return { ...toApiToken(session), token };
+  }
+
+  @Delete('tokens/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(AdminGuard)
+  @SessionOnly()
+  @ApiRoute({
+    summary: 'Revogar token de API',
+    tags: ['Admin · Conta'],
+    responses: {
+      204: { description: 'Token revogado' },
+      401: unauthorized,
+      404: { description: 'Não encontrado', schema: apiErrorSchema },
+    },
+  })
+  async revokeToken(
+    @ValidParams(z.object({ id: z.string().uuid() })) { id }: { id: string },
+    @CurrentAdmin() user: User,
+  ) {
+    if (!(await this.sessions.revokeApiToken(user.id, id))) {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'NOT_FOUND',
+        'Token não encontrado.',
+      );
+    }
   }
 }

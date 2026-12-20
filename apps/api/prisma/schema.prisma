@@ -321,6 +321,7 @@ model Session {
   id         String   @id @default(uuid(7))
   /// SHA-256 of the cookie token; the raw token is never stored.
   tokenHash  String   @unique
+  name       String?
   userId     String
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt  DateTime
@@ -340,6 +341,7 @@ model AuditLog {
   action    AuditAction
   entity    String
   entityId  String
+  tokenName String?
   before    Json?
   after     Json?
   createdAt DateTime    @default(now())

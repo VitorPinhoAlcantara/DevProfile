@@ -1,8 +1,12 @@
 'use client';
 
-import { ShieldAlert, ShieldCheck } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { KeyRound, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { z } from 'zod';
 import {
+  type ApiToken,
+  apiTokenSchema,
+  createdApiTokenSchema,
   MIN_PASSWORD_LENGTH,
   type TotpSetup,
   totpSetupSchema,
@@ -12,8 +16,11 @@ import {
   Button,
   Card,
   Field,
+  formatDateTime,
+  IconButton,
   Notice,
   PageHeader,
+  Select,
   TextInput,
 } from '@/components/admin/ui';
 import { AdminApiError, adminFetch } from '@/lib/admin-api';
@@ -25,11 +32,12 @@ export default function AccountPage() {
         title="Conta"
         method="POST"
         endpoint="/api/admin/auth"
-        description="Senha e verificação em duas etapas (2FA)."
+        description="Senha, verificação em duas etapas (2FA) e tokens de API."
       />
       <div className="grid gap-6 lg:grid-cols-2">
         <PasswordCard />
         <TwoFactorCard />
+        <ApiTokensCard />
       </div>
     </AdminShell>
   );
@@ -252,6 +260,136 @@ function TwoFactorCard() {
             Configurar 2FA
           </Button>
         </>
+      )}
+    </Card>
+  );
+}
+
+function ApiTokensCard() {
+  const [tokens, setTokens] = useState<ApiToken[]>([]);
+  const [name, setName] = useState('');
+  const [days, setDays] = useState('30');
+  const [created, setCreated] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setTokens(await adminFetch('/auth/tokens', z.array(apiTokenSchema)));
+    } catch (err) {
+      setFeedback({ tone: 'error', text: messageOf(err) });
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      const token = await adminFetch('/auth/tokens', createdApiTokenSchema, {
+        method: 'POST',
+        body: { name, days: Number(days) },
+      });
+      setCreated(token.token);
+      setName('');
+      setFeedback(null);
+      await load();
+    } catch (err) {
+      setFeedback({ tone: 'error', text: messageOf(err) });
+    }
+  };
+
+  const revoke = async (token: ApiToken) => {
+    if (!window.confirm(`Revogar o token "${token.name}"?`)) return;
+    try {
+      await adminFetch(`/auth/tokens/${token.id}`, undefined, {
+        method: 'DELETE',
+      });
+      await load();
+    } catch (err) {
+      setFeedback({ tone: 'error', text: messageOf(err) });
+    }
+  };
+
+  return (
+    <Card className="space-y-4 lg:col-span-2">
+      <h2 className="flex items-center gap-2 font-medium text-fg">
+        <KeyRound className="size-4 text-soft" aria-hidden /> Tokens de API
+      </h2>
+      <p className="text-sm text-muted">
+        Para scripts e agentes de IA editarem o conteúdo e testarem o currículo
+        pela API, com <code className="font-mono">Authorization: Bearer</code>.
+        Um token tem o mesmo acesso que o painel, menos esta página de conta.
+        Trocar a senha revoga todos.
+      </p>
+      {feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}
+      {created && (
+        <Notice tone="success">
+          <span className="block">
+            Copie agora: o token não aparece de novo.
+          </span>
+          <TextInput
+            readOnly
+            value={created}
+            aria-label="Token criado"
+            onFocus={(e) => e.currentTarget.select()}
+            className="mt-2 font-mono"
+          />
+        </Notice>
+      )}
+      <form onSubmit={create} className="flex flex-wrap items-end gap-3">
+        <Field label="Nome">
+          {(id) => (
+            <TextInput
+              id={id}
+              required
+              maxLength={60}
+              placeholder="claude-code"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Validade">
+          {(id) => (
+            <Select
+              id={id}
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+            >
+              <option value="1">1 dia</option>
+              <option value="7">7 dias</option>
+              <option value="30">30 dias</option>
+              <option value="90">90 dias</option>
+            </Select>
+          )}
+        </Field>
+        <Button type="submit" variant="primary">
+          Criar token
+        </Button>
+      </form>
+      {tokens.length > 0 && (
+        <ul className="divide-y divide-line text-sm">
+          {tokens.map((token) => (
+            <li key={token.id} className="flex items-center gap-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-fg">{token.name}</p>
+                <p className="text-xs text-soft">
+                  Último uso {formatDateTime(token.lastUsedAt)} · expira{' '}
+                  {formatDateTime(token.expiresAt)}
+                </p>
+              </div>
+              <IconButton
+                label="Revogar"
+                onClick={() => void revoke(token)}
+                className="hover:text-del"
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
       )}
     </Card>
   );
