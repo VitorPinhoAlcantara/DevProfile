@@ -52,7 +52,7 @@ Pull requests só rodam as verificações. Um push na `main` roda as verificaç�
    - baixa as imagens `main` e, quando as três estão no mesmo commit novo, sobe essa versão;
    - se ela não ficar saudável, volta para a anterior;
    - grava o commit em produção em `DEVPROFILE_VERSION`, no `.env`;
-   - informa o resultado ao Gatus (**Homelab › Deploy DevProfile**).
+   - informa o resultado ao LabKeeper (checagem **Deploy DevProfile**).
 
 Para voltar a um commit específico, rode `scripts/deploy.sh <hash do commit>`. Uma migração que já rodou não é desfeita.
 
@@ -86,7 +86,7 @@ Todo dia às 03:30, `~/Code/production/homelab-backup` roda `scripts/backup-dump
 
 ### Monitoramento
 
-O Gatus (`~/Code/production/gatus`, painel na porta 20001, só na rede local) verifica o site, a API, o PDF do currículo e a origem sem o túnel. As verificações deste projeto ficam em `config/devprofile.yaml` dele.
+O LabKeeper (painel em http://192.168.15.3, só na rede local) verifica o site e recebe o resultado de cada deploy. O Gatus, que fazia isso antes, está parado; as verificações dele foram recriadas no LabKeeper, e as originais ficam em `~/Code/production/gatus/config/devprofile.yaml`.
 
 ### Métricas de visita (Umami)
 

@@ -23,14 +23,13 @@ flock -n 9 || exit 0
 env_value() { sed -n "s/^$1=//p" .env | tail -1; }
 
 report() {
-  local url token
-  url="$(env_value GATUS_URL)"
-  token="$(env_value GATUS_DEPLOY_TOKEN)"
-  [[ -n "$url" && -n "$token" ]] || return 0
-  curl -fsS -X POST -H "Authorization: Bearer $token" -o /dev/null --get \
-    --data-urlencode "success=$1" --data-urlencode "error=${2:-}" \
-    "$url/api/v1/endpoints/homelab_deploy-devprofile/external" ||
-    log "could not report to Gatus"
+  local url
+  url="$(env_value LABKEEPER_AVISO_URL)"
+  [[ -n "$url" ]] || return 0
+  curl -fsS -X POST -o /dev/null --get \
+    --data-urlencode "sucesso=$1" --data-urlencode "erro=${2:-}" \
+    "$url" ||
+    log "could not report to LabKeeper"
 }
 
 INDEXNOW_KEY=21883f2d2e6887504e5d7aa19233ff72
