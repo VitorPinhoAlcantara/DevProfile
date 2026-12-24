@@ -31,6 +31,12 @@ export async function adminFetch<T extends z.ZodType | undefined = undefined>(
       ...(body && !isForm ? { 'Content-Type': 'application/json' } : {}),
     },
     body: isForm ? body : body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => {
+    throw new AdminApiError(
+      0,
+      'NETWORK_ERROR',
+      'Sem resposta do servidor. Verifique a conexão e tente de novo.',
+    );
   });
 
   if (!res.ok) {

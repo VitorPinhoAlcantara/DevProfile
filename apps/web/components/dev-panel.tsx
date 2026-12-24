@@ -7,6 +7,7 @@ import { Drawer } from 'vaul';
 import { JsonView } from '@/components/json-view';
 import { MethodPill } from '@/components/ui/method-pill';
 import { useWorkspace } from '@/components/workspace-provider';
+import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { type Section, sections } from '@/lib/sections';
 
@@ -83,7 +84,7 @@ function DevPanelBody({ onClose }: { onClose?: () => void }) {
   const [copied, setCopied] = useState(false);
 
   const curl = curlFor(section, url);
-  const copyText =
+  const snippet =
     tab === 'curl'
       ? curl
       : section.method === 'GET' && result.state === 'done'
@@ -91,7 +92,7 @@ function DevPanelBody({ onClose }: { onClose?: () => void }) {
         : JSON.stringify(contactExample, null, 2);
 
   const copy = async () => {
-    await navigator.clipboard.writeText(copyText);
+    if (!(await copyText(snippet))) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };

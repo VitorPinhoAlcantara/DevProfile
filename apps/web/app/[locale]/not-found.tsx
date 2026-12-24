@@ -1,8 +1,9 @@
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 
 export default async function NotFound() {
   const t = await getTranslations('notFound');
+  const locale = await getLocale();
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-4 text-center">
@@ -15,6 +16,21 @@ export default async function NotFound() {
       >
         {t('back')}
       </Link>
+      <div className="mt-4 flex flex-wrap justify-center gap-x-5 text-sm">
+        <Link
+          href="/#projects"
+          className="inline-flex min-h-8 items-center text-muted underline underline-offset-4 hover:text-fg pointer-coarse:min-h-11"
+        >
+          {t('projects')}
+        </Link>
+        <a
+          href={`/api/v1/cv?lang=${locale}`}
+          download
+          className="inline-flex min-h-8 items-center text-muted underline underline-offset-4 hover:text-fg pointer-coarse:min-h-11"
+        >
+          {t('cv')}
+        </a>
+      </div>
     </main>
   );
 }

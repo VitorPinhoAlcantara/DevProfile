@@ -44,6 +44,13 @@ export function WorkspaceShell({
       {withSections && <DevDrawer />}
       <CommandPalette
         projects={portfolio.projects.map(({ slug, name }) => ({ slug, name }))}
+        skills={[
+          ...new Set(
+            portfolio.skills
+              .filter((category) => category.kind === 'TECHNICAL')
+              .flatMap((category) => category.skills),
+          ),
+        ]}
       />
     </WorkspaceProvider>
   );

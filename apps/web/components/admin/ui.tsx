@@ -11,7 +11,7 @@ import { type Method, MethodPill } from '@/components/ui/method-pill';
 import { cn } from '@/lib/cn';
 
 const controlClass =
-  'w-full rounded-md border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-soft focus:border-accent disabled:opacity-60 pointer-coarse:min-h-11 pointer-coarse:text-base';
+  'w-full rounded-md border border-line bg-bg px-3 py-2 text-sm text-fg outline-none transition placeholder:text-soft focus:border-accent aria-invalid:border-del disabled:opacity-60 pointer-coarse:min-h-11 pointer-coarse:text-base';
 
 export function Button({
   variant = 'secondary',
@@ -67,7 +67,11 @@ export function Field({
   label: string;
   hint?: ReactNode;
   error?: string;
-  children: (id: string) => ReactNode;
+  children: (control: {
+    id: string;
+    'aria-invalid'?: true;
+    'aria-describedby'?: string;
+  }) => ReactNode;
   className?: string;
 }) {
   const id = useId();
@@ -76,10 +80,30 @@ export function Field({
       <label htmlFor={id} className="mb-1.5 block text-sm text-muted">
         {label}
       </label>
-      {children(id)}
-      {hint && !error && <p className="mt-1 text-xs text-soft">{hint}</p>}
-      {error && <p className="mt-1 text-xs text-del">{error}</p>}
+      {children({
+        id,
+        ...(error && { 'aria-invalid': true }),
+        ...((error || hint) && { 'aria-describedby': `${id}-note` }),
+      })}
+      <FieldNote id={`${id}-note`} hint={hint} error={error} />
     </div>
+  );
+}
+
+export function FieldNote({
+  id,
+  hint,
+  error,
+}: {
+  id?: string;
+  hint?: ReactNode;
+  error?: string;
+}) {
+  if (!hint && !error) return null;
+  return (
+    <p id={id} className={cn('mt-1 text-xs', error ? 'text-del' : 'text-soft')}>
+      {error ?? hint}
+    </p>
   );
 }
 

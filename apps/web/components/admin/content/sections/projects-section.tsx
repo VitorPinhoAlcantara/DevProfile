@@ -15,6 +15,7 @@ import {
   TextField,
   VisibilityFields,
 } from '../fields';
+import { PathScope } from '../issues';
 import { linkKindLabels } from '../labels';
 import { MarkdownEditor } from '../markdown-editor';
 import type { SectionProps } from '../types';
@@ -69,6 +70,7 @@ export function ProjectsSection({ content, update }: SectionProps) {
         <>
           <div className="grid gap-4 md:grid-cols-2">
             <TextField
+              name="name"
               label="Nome"
               value={project.name}
               onChange={(name) =>
@@ -85,18 +87,21 @@ export function ProjectsSection({ content, update }: SectionProps) {
               }
             />
             <OptionalTextField
+              name="nameEn"
               label="Nome em inglês (opcional)"
               value={project.nameEn}
               onChange={(nameEn) => set({ ...project, nameEn })}
               hint="Só se o nome muda em inglês; nomes de marca ficam iguais."
             />
             <TextField
+              name="slug"
               label="Endereço (slug)"
               value={project.slug}
               onChange={(slug) => set({ ...project, slug: toSlug(slug) })}
               hint={`Página: /projects/${project.slug}`}
             />
             <TextField
+              name="period.start"
               label="Início (opcional)"
               type="month"
               value={project.period?.start ?? ''}
@@ -111,6 +116,7 @@ export function ProjectsSection({ content, update }: SectionProps) {
             />
             {project.period && (
               <OptionalTextField
+                name="period.end"
                 label="Fim"
                 type="month"
                 value={project.period.end}
@@ -139,11 +145,13 @@ export function ProjectsSection({ content, update }: SectionProps) {
           />
 
           <LocalizedField
+            name="tagline"
             label="Frase curta"
             value={project.tagline}
             onChange={(tagline) => set({ ...project, tagline })}
           />
           <LocalizedField
+            name="summary"
             label="Resumo"
             value={project.summary}
             onChange={(summary) => set({ ...project, summary })}
@@ -169,40 +177,41 @@ export function ProjectsSection({ content, update }: SectionProps) {
                     ),
                   });
                 return (
-                  <div
-                    key={index}
-                    className="grid items-end gap-2 md:grid-cols-[10rem_10rem_minmax(0,1fr)_auto]"
-                  >
-                    <SelectField
-                      label="Tipo"
-                      value={link.kind}
-                      options={linkKindLabels}
-                      onChange={(kind) => setLink({ ...link, kind })}
-                    />
-                    <TextField
-                      label="Rótulo"
-                      value={link.label}
-                      onChange={(label) => setLink({ ...link, label })}
-                    />
-                    <TextField
-                      label="URL"
-                      type="url"
-                      value={link.href}
-                      onChange={(href) => setLink({ ...link, href })}
-                    />
-                    <IconButton
-                      label="Remover link"
-                      className="mb-0.5 hover:text-del"
-                      onClick={() =>
-                        set({
-                          ...project,
-                          links: project.links.filter((_, i) => i !== index),
-                        })
-                      }
-                    >
-                      <Trash2 className="size-4" aria-hidden />
-                    </IconButton>
-                  </div>
+                  <PathScope key={index} name={`links.${index}`}>
+                    <div className="grid items-end gap-2 md:grid-cols-[10rem_10rem_minmax(0,1fr)_auto]">
+                      <SelectField
+                        label="Tipo"
+                        value={link.kind}
+                        options={linkKindLabels}
+                        onChange={(kind) => setLink({ ...link, kind })}
+                      />
+                      <TextField
+                        name="label"
+                        label="Rótulo"
+                        value={link.label}
+                        onChange={(label) => setLink({ ...link, label })}
+                      />
+                      <TextField
+                        name="href"
+                        label="URL"
+                        type="url"
+                        value={link.href}
+                        onChange={(href) => setLink({ ...link, href })}
+                      />
+                      <IconButton
+                        label="Remover link"
+                        className="mb-0.5 hover:text-del"
+                        onClick={() =>
+                          set({
+                            ...project,
+                            links: project.links.filter((_, i) => i !== index),
+                          })
+                        }
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </IconButton>
+                    </div>
+                  </PathScope>
                 );
               })}
               <Button
@@ -227,6 +236,7 @@ export function ProjectsSection({ content, update }: SectionProps) {
           </fieldset>
 
           <LocalizedLines
+            name="cvBullets"
             label="Bullets do currículo"
             value={project.cvBullets}
             onChange={(cvBullets) => set({ ...project, cvBullets })}

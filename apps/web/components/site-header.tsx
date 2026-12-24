@@ -25,6 +25,8 @@ export function SiteHeader({
   const t = useTranslations('header');
   const locale = useLocale();
   const { devOpen, toggleDev, setPaletteOpen } = useWorkspace();
+  const names = name.split(' ');
+  const shortName = [...new Set([names[0], names.at(-1)])].join(' ');
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
@@ -34,7 +36,8 @@ export function SiteHeader({
           className="flex min-w-0 items-center gap-2 font-semibold tracking-tight pointer-coarse:min-h-11 pointer-coarse:text-sm"
           aria-label={t('home')}
         >
-          <span className="truncate">{name}</span>
+          <span className="hidden truncate sm:inline">{name}</span>
+          <span className="truncate sm:hidden">{shortName}</span>
           <span className="hidden rounded border border-line px-1.5 py-px font-mono text-[0.6875rem] font-normal text-soft sm:inline">
             {version}
           </span>
@@ -65,10 +68,11 @@ export function SiteHeader({
             href={`/api/v1/cv?lang=${locale}`}
             download
             {...trackClick('cv-download', { lang: locale, place: 'header' })}
-            className="hidden h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-sm text-muted transition hover:border-line-strong hover:text-fg sm:flex pointer-coarse:h-11"
+            aria-label={t('cv')}
+            className="flex size-8 items-center justify-center gap-1.5 rounded-md border-line text-sm text-muted transition hover:border-line-strong hover:text-fg sm:w-auto sm:border sm:px-2.5 pointer-coarse:h-11 pointer-coarse:max-sm:w-11"
           >
             <Download className="size-4" aria-hidden />
-            {t('cv')}
+            <span className="hidden sm:inline">{t('cv')}</span>
           </a>
           <LocaleSwitch label={t('language')} />
           <ThemeToggle label={t('toggleTheme')} />

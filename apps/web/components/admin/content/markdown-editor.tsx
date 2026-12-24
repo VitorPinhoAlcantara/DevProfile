@@ -7,9 +7,10 @@ import {
   MediaPickerDialog,
   useMediaLibrary,
 } from '@/components/admin/media-library';
-import { Button, TextArea } from '@/components/admin/ui';
+import { Button, FieldNote, TextArea } from '@/components/admin/ui';
 import { Markdown } from '@/components/markdown';
 import { cn } from '@/lib/cn';
+import { useIssues } from './issues';
 
 type Lang = 'pt' | 'en';
 
@@ -23,6 +24,10 @@ export function MarkdownEditor({
   const [lang, setLang] = useState<Lang>('pt');
   const [mode, setMode] = useState<'write' | 'split' | 'preview'>('split');
   const [picking, setPicking] = useState(false);
+  const { path, errorAt } = useIssues('body');
+  const missing = (['pt', 'en'] as const).filter((l) =>
+    errorAt(`${path}.${l}`),
+  );
   const textarea = useRef<HTMLTextAreaElement>(null);
   const current = value ?? { pt: '', en: '' };
   const { items: media } = useMediaLibrary();
@@ -52,7 +57,7 @@ export function MarkdownEditor({
   };
 
   return (
-    <div>
+    <div data-path={path}>
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted">Página do projeto (Markdown)</p>
         <div className="flex flex-wrap items-center gap-1">
@@ -84,6 +89,8 @@ export function MarkdownEditor({
             <TextArea
               ref={textarea}
               aria-label={`Página do projeto em ${lang.toUpperCase()}`}
+              aria-invalid={missing.includes(lang) || undefined}
+              data-path={`${path}.${lang}`}
               rows={18}
               value={current[lang]}
               onChange={(e) => set(e.target.value)}
@@ -142,6 +149,14 @@ export function MarkdownEditor({
           </div>
         )}
       </div>
+
+      <FieldNote
+        error={
+          missing.length > 0
+            ? `Falta o texto em ${missing.map((l) => l.toUpperCase()).join(' e ')}. Preencha os dois idiomas ou deixe os dois vazios.`
+            : undefined
+        }
+      />
 
       <MediaPickerDialog
         open={picking}

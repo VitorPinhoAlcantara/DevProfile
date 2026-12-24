@@ -180,10 +180,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     {item.label}
                   </span>
                   <span className="mt-0.5 hidden items-center gap-1.5 pl-6 text-soft lg:flex">
-                    <MethodPill
-                      method={item.method}
-                      className="text-[0.5625rem]"
-                    />
+                    <MethodPill method={item.method} />
                     <code className="font-mono text-[0.6875rem]">
                       {item.endpoint}
                     </code>

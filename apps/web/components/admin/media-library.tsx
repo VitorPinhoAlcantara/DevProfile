@@ -133,20 +133,31 @@ export function MediaPickerDialog({
   selectedRef?: string | null;
 }) {
   const library = useMediaLibrary();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!open || !dialog.current) return;
+    if (!dialog.current.open) {
+      opener.current = document.activeElement as HTMLElement | null;
+      dialog.current.showModal();
+    }
+    return () => opener.current?.focus();
+  }, [open]);
+
   if (!open) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialog}
       aria-label="Escolher imagem"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onClick={onClose}
+      className="m-auto max-h-[85vh] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto rounded-xl border border-line-strong bg-panel text-fg backdrop:bg-black/60"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div
-        className="max-h-[85vh] w-full max-w-4xl overflow-y-auto rounded-xl border border-line-strong bg-panel p-5"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="font-medium text-fg">Escolher imagem</h2>
           <div className="flex items-center gap-2">
@@ -181,7 +192,7 @@ export function MediaPickerDialog({
           />
         )}
       </div>
-    </div>
+    </dialog>
   );
 }
 

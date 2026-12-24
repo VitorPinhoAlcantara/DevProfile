@@ -64,9 +64,9 @@ export default function LoginPage() {
         {!needsTotp ? (
           <>
             <Field label="E-mail">
-              {(id) => (
+              {(control) => (
                 <TextInput
-                  id={id}
+                  {...control}
                   type="email"
                   autoComplete="username"
                   required
@@ -76,9 +76,9 @@ export default function LoginPage() {
               )}
             </Field>
             <Field label="Senha">
-              {(id) => (
+              {(control) => (
                 <TextInput
-                  id={id}
+                  {...control}
                   type="password"
                   autoComplete="current-password"
                   required
@@ -93,9 +93,9 @@ export default function LoginPage() {
             label="Código do app autenticador"
             hint="Os 6 dígitos que aparecem no app."
           >
-            {(id) => (
+            {(control) => (
               <TextInput
-                id={id}
+                {...control}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 pattern="\d{6}"

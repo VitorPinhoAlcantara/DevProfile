@@ -70,6 +70,10 @@ export function ContactForm() {
   return (
     <form
       onSubmit={onSubmit}
+      onInput={(event) => {
+        const { name } = event.target as HTMLInputElement;
+        setErrors((current) => ({ ...current, [name]: undefined }));
+      }}
       noValidate
       className="space-y-4 rounded-lg border border-line bg-panel p-5"
     >

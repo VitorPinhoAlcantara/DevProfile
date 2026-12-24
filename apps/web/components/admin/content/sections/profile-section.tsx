@@ -35,16 +35,19 @@ export function ProfileSection({
           hint="Aparece só no site. O currículo não leva foto."
         />
         <TextField
+          name="fullName"
           label="Nome completo"
           value={profile.fullName}
           onChange={(v) => set('fullName', v)}
         />
         <LocalizedField
+          name="headline"
           label="Cargo"
           value={profile.headline}
           onChange={(v) => set('headline', v)}
         />
         <LocalizedField
+          name="location"
           label="Localização"
           value={profile.location}
           onChange={(v) => set('location', v)}
@@ -89,6 +92,7 @@ export function ProfileSection({
           </div>
         </fieldset>
         <LocalizedField
+          name="availabilityNote"
           label="Nota de disponibilidade"
           value={profile.availabilityNote}
           onChange={(v) => set('availabilityNote', v)}
@@ -100,6 +104,7 @@ export function ProfileSection({
       <Card className="space-y-5">
         <h2 className="font-medium text-fg">Textos</h2>
         <LocalizedField
+          name="summary"
           label="Resumo do site"
           value={profile.summary}
           onChange={(v) => set('summary', v)}
@@ -107,6 +112,7 @@ export function ProfileSection({
           rows={6}
         />
         <LocalizedField
+          name="cvSummary"
           label="Resumo do currículo"
           value={profile.cvSummary}
           onChange={(v) => set('cvSummary', v)}
@@ -115,6 +121,7 @@ export function ProfileSection({
           hint="Perfil Júnior. 2 a 3 linhas, até ~50 palavras: cargo-alvo e stack principal."
         />
         <LocalizedField
+          name="cvObjective"
           label="Objetivo do currículo"
           value={profile.cvObjective}
           onChange={(v) => set('cvObjective', v)}

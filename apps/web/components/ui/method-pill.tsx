@@ -20,7 +20,7 @@ export function MethodPill({
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center rounded px-1.5 py-px font-mono text-[0.625rem] font-semibold tracking-wide',
+        'inline-flex shrink-0 items-center rounded px-1.5 py-px font-mono text-[0.6875rem] font-semibold tracking-wide',
         styles[method],
         className,
       )}

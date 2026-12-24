@@ -2,6 +2,7 @@
 
 import type { PortfolioContent } from '@devprofile/shared';
 import { Card, Checkbox, Notice } from '@/components/admin/ui';
+import { PathScope } from '../issues';
 import {
   emptyList,
   emptyText,
@@ -66,12 +67,14 @@ export function ContactsSection({ content, update }: SectionProps) {
               onChange={(kind) => set({ ...contact, kind })}
             />
             <TextField
+              name="label"
               label="Rótulo"
               value={contact.label}
               onChange={(label) => set({ ...contact, label })}
               placeholder="LinkedIn"
             />
             <TextField
+              name="value"
               label="Texto exibido"
               value={contact.value}
               onChange={(value) => set({ ...contact, value })}
@@ -79,6 +82,7 @@ export function ContactsSection({ content, update }: SectionProps) {
               hint="É o que aparece impresso no currículo."
             />
             <TextField
+              name="href"
               label="Link"
               value={contact.href}
               onChange={(href) => set({ ...contact, href })}
@@ -123,6 +127,7 @@ export function SkillsSection({ content, update }: SectionProps) {
         renderItem={(category, set) => (
           <>
             <LocalizedField
+              name="name"
               label="Nome da categoria"
               value={category.name}
               onChange={(name) => set({ ...category, name })}
@@ -137,45 +142,49 @@ export function SkillsSection({ content, update }: SectionProps) {
               onChange={(kind) => set({ ...category, kind })}
               className="max-w-sm"
             />
-            <ListEditor
-              items={category.skills}
-              onChange={(skills) => set({ ...category, skills })}
-              itemTitle={(s) => s.name}
-              itemSubtitle={(s) =>
-                [s.nameEn && `EN: ${s.nameEn}`, hiddenMark(s)]
-                  .filter(Boolean)
-                  .join(' · ') || null
-              }
-              addLabel="Adicionar skill"
-              emptyLabel="Nenhuma skill nesta categoria."
-              createItem={() => ({
-                name: '',
-                nameEn: null,
-                showOnSite: true,
-                showOnCv: true,
-              })}
-              renderItem={(skill, setSkill) => (
-                <>
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <TextField
-                      label="Nome"
-                      value={skill.name}
-                      onChange={(name) => setSkill({ ...skill, name })}
-                      hint="Use o nome oficial (Node.js, PostgreSQL), como as vagas escrevem."
+            <PathScope name="skills">
+              <ListEditor
+                items={category.skills}
+                onChange={(skills) => set({ ...category, skills })}
+                itemTitle={(s) => s.name}
+                itemSubtitle={(s) =>
+                  [s.nameEn && `EN: ${s.nameEn}`, hiddenMark(s)]
+                    .filter(Boolean)
+                    .join(' · ') || null
+                }
+                addLabel="Adicionar skill"
+                emptyLabel="Nenhuma skill nesta categoria."
+                createItem={() => ({
+                  name: '',
+                  nameEn: null,
+                  showOnSite: true,
+                  showOnCv: true,
+                })}
+                renderItem={(skill, setSkill) => (
+                  <>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <TextField
+                        name="name"
+                        label="Nome"
+                        value={skill.name}
+                        onChange={(name) => setSkill({ ...skill, name })}
+                        hint="Use o nome oficial (Node.js, PostgreSQL), como as vagas escrevem."
+                      />
+                      <OptionalTextField
+                        name="nameEn"
+                        label="Nome em inglês (opcional)"
+                        value={skill.nameEn}
+                        onChange={(nameEn) => setSkill({ ...skill, nameEn })}
+                      />
+                    </div>
+                    <VisibilityFields
+                      value={visibilityOf(skill)}
+                      onChange={(v) => setSkill({ ...skill, ...v })}
                     />
-                    <OptionalTextField
-                      label="Nome em inglês (opcional)"
-                      value={skill.nameEn}
-                      onChange={(nameEn) => setSkill({ ...skill, nameEn })}
-                    />
-                  </div>
-                  <VisibilityFields
-                    value={visibilityOf(skill)}
-                    onChange={(v) => setSkill({ ...skill, ...v })}
-                  />
-                </>
-              )}
-            />
+                  </>
+                )}
+              />
+            </PathScope>
           </>
         )}
       />
@@ -221,11 +230,13 @@ export function ExperiencesSection({ content, update }: SectionProps) {
         <>
           <div className="grid gap-4 md:grid-cols-2">
             <TextField
+              name="company"
               label="Empresa / organização"
               value={exp.company}
               onChange={(company) => set({ ...exp, company })}
             />
             <OptionalTextField
+              name="companyUrl"
               label="Site da empresa"
               value={exp.companyUrl}
               onChange={(companyUrl) => set({ ...exp, companyUrl })}
@@ -238,11 +249,13 @@ export function ExperiencesSection({ content, update }: SectionProps) {
               onChange={(employmentType) => set({ ...exp, employmentType })}
             />
             <OptionalTextField
+              name="location"
               label="Local (opcional)"
               value={exp.location}
               onChange={(location) => set({ ...exp, location })}
             />
             <TextField
+              name="period.start"
               label="Início"
               type="month"
               value={exp.period.start}
@@ -252,6 +265,7 @@ export function ExperiencesSection({ content, update }: SectionProps) {
             />
             <div>
               <OptionalTextField
+                name="period.end"
                 label="Fim"
                 type="month"
                 value={exp.period.end}
@@ -263,17 +277,20 @@ export function ExperiencesSection({ content, update }: SectionProps) {
             </div>
           </div>
           <LocalizedField
+            name="role"
             label="Cargo"
             value={exp.role}
             onChange={(role) => set({ ...exp, role })}
           />
           <LocalizedField
+            name="summary"
             label="Descrição no site"
             value={exp.summary}
             onChange={(summary) => set({ ...exp, summary })}
             multiline
           />
           <LocalizedLines
+            name="cvBullets"
             label="Bullets do currículo"
             value={exp.cvBullets}
             onChange={(cvBullets) => set({ ...exp, cvBullets })}
@@ -317,16 +334,19 @@ export function EducationSection({ content, update }: SectionProps) {
         <>
           <div className="grid gap-4 md:grid-cols-2">
             <TextField
+              name="institution"
               label="Instituição"
               value={edu.institution}
               onChange={(institution) => set({ ...edu, institution })}
             />
             <OptionalTextField
+              name="institutionShort"
               label="Sigla"
               value={edu.institutionShort}
               onChange={(institutionShort) => set({ ...edu, institutionShort })}
             />
             <TextField
+              name="period.start"
               label="Início"
               type="month"
               value={edu.period.start}
@@ -335,6 +355,7 @@ export function EducationSection({ content, update }: SectionProps) {
               }
             />
             <OptionalTextField
+              name="period.end"
               label="Conclusão"
               type="month"
               value={edu.period.end}
@@ -349,11 +370,13 @@ export function EducationSection({ content, update }: SectionProps) {
             onChange={(endIsExpected) => set({ ...edu, endIsExpected })}
           />
           <LocalizedField
+            name="degree"
             label="Curso"
             value={edu.degree}
             onChange={(degree) => set({ ...edu, degree })}
           />
           <LocalizedField
+            name="summary"
             label="Descrição"
             value={edu.summary}
             onChange={(summary) => set({ ...edu, summary })}
@@ -395,16 +418,19 @@ export function CertificationsSection({ content, update }: SectionProps) {
         <>
           <div className="grid gap-4 md:grid-cols-2">
             <TextField
+              name="name"
               label="Nome oficial"
               value={cert.name}
               onChange={(name) => set({ ...cert, name })}
             />
             <TextField
+              name="issuer"
               label="Emissor"
               value={cert.issuer}
               onChange={(issuer) => set({ ...cert, issuer })}
             />
             <TextField
+              name="issuedAt"
               label="Emitida em"
               value={cert.issuedAt}
               onChange={(issuedAt) => set({ ...cert, issuedAt })}
@@ -412,12 +438,14 @@ export function CertificationsSection({ content, update }: SectionProps) {
               hint="AAAA-MM, ou só AAAA se não souber o mês."
             />
             <OptionalTextField
+              name="expiresAt"
               label="Válida até"
               value={cert.expiresAt}
               onChange={(expiresAt) => set({ ...cert, expiresAt })}
               placeholder="2028-02"
             />
             <OptionalTextField
+              name="credentialUrl"
               label="Link de verificação"
               value={cert.credentialUrl}
               onChange={(credentialUrl) => set({ ...cert, credentialUrl })}
@@ -426,6 +454,7 @@ export function CertificationsSection({ content, update }: SectionProps) {
             />
           </div>
           <LocalizedField
+            name="note"
             label="Observação"
             value={cert.note}
             onChange={(note) => set({ ...cert, note })}
@@ -459,6 +488,7 @@ export function LanguagesSection({ content, update }: SectionProps) {
       renderItem={(lang, set) => (
         <>
           <LocalizedField
+            name="name"
             label="Idioma"
             value={lang.name}
             onChange={(name) => set({ ...lang, name })}

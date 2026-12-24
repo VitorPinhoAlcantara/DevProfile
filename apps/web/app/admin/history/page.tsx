@@ -18,6 +18,27 @@ import {
 } from '@/components/admin/ui';
 import { AdminApiError, adminFetch } from '@/lib/admin-api';
 
+const MAX_LISTED = 8;
+
+const describe = (entry: HistoryEntry) =>
+  entry.changed.map((s) => sectionLabels[s]).join(', ');
+
+function confirmText(entry: HistoryEntry, newer: HistoryEntry[]) {
+  const when = formatDateTime(entry.createdAt);
+  if (newer.length === 0)
+    return `Desfazer ${describe(entry)}? O conteúdo volta a ser como era antes de ${when}.`;
+  const lines = newer
+    .slice(0, MAX_LISTED)
+    .map((e) => `• ${formatDateTime(e.createdAt)}: ${describe(e)}`);
+  if (newer.length > MAX_LISTED)
+    lines.push(`e mais ${newer.length - MAX_LISTED}`);
+  return [
+    `Restaurar o conteúdo de antes de ${when}?`,
+    `Além de ${describe(entry)}, isto também desfaz o que foi salvo depois:`,
+    lines.join('\n'),
+  ].join('\n\n');
+}
+
 export default function HistoryPage() {
   return (
     <AdminShell>
@@ -36,9 +57,12 @@ function HistoryView() {
 
   const load = useCallback(async () => {
     try {
-      setEntries(await adminFetch('/history', historyEntrySchema.array()));
+      const list = await adminFetch('/history', historyEntrySchema.array());
+      setEntries(list);
+      return list;
     } catch (err) {
       setNotice({ tone: 'error', text: (err as Error).message });
+      return null;
     }
   }, []);
 
@@ -47,15 +71,14 @@ function HistoryView() {
   }, [load]);
 
   const undo = async (entry: HistoryEntry) => {
-    const what =
-      entry.changed.map((s) => sectionLabels[s]).join(', ') || 'esta alteração';
-    if (
-      !window.confirm(
-        `Desfazer ${what}? O conteúdo volta a ser como era antes de ${formatDateTime(entry.createdAt)}.`,
-      )
-    )
-      return;
     setBusy(entry.id);
+    const list = await load();
+    const position = list?.findIndex((e) => e.id === entry.id) ?? -1;
+    const newer = list?.slice(0, position).filter((e) => e.changed.length > 0);
+    if (position < 0 || !window.confirm(confirmText(entry, newer ?? []))) {
+      setBusy(null);
+      return;
+    }
     try {
       await adminFetch(`/history/${entry.id}/restore`, savedContentSchema, {
         method: 'POST',
@@ -78,13 +101,15 @@ function HistoryView() {
     }
   };
 
+  const latest = entries?.find((e) => e.changed.length > 0);
+
   return (
     <>
       <PageHeader
         title="Histórico"
         method="GET"
         endpoint="/api/admin/history"
-        description="Cada salvamento guarda como o conteúdo era antes. Desfazer restaura aquele estado e também fica registrado aqui."
+        description="Cada salvamento guarda como o conteúdo era antes. Restaurar um item antigo também desfaz os que vieram depois, e tudo fica registrado aqui."
       />
       {notice && (
         <div className="mb-4">
@@ -105,7 +130,7 @@ function HistoryView() {
               <span className="font-mono text-xs text-soft">
                 {formatDateTime(entry.createdAt)}
               </span>
-              <span className="min-w-0 flex-1 text-sm text-fg">
+              <span className="order-last min-w-0 basis-full text-sm wrap-anywhere text-fg sm:order-none sm:flex-1">
                 {entry.action === 'RESTORE' && (
                   <span className="mr-1.5 rounded bg-patch-soft px-1.5 py-px text-xs text-patch">
                     desfazer
@@ -127,11 +152,16 @@ function HistoryView() {
               </span>
               <Button
                 variant="ghost"
+                className="ml-auto"
                 disabled={busy !== null || entry.changed.length === 0}
                 onClick={() => void undo(entry)}
               >
                 <Undo2 className="size-4" aria-hidden />{' '}
-                {busy === entry.id ? 'Desfazendo…' : 'Desfazer'}
+                {busy === entry.id
+                  ? 'Aguarde…'
+                  : entry === latest
+                    ? 'Desfazer'
+                    : 'Restaurar'}
               </Button>
             </li>
           ))}

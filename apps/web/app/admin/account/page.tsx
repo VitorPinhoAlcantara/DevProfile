@@ -72,9 +72,9 @@ function PasswordCard() {
         <h2 className="font-medium text-fg">Trocar senha</h2>
         {feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}
         <Field label="Senha atual">
-          {(id) => (
+          {(control) => (
             <TextInput
-              id={id}
+              {...control}
               type="password"
               autoComplete="current-password"
               required
@@ -87,9 +87,9 @@ function PasswordCard() {
           label="Nova senha"
           hint={`Pelo menos ${MIN_PASSWORD_LENGTH} caracteres. Uma frase longa é mais fácil de lembrar.`}
         >
-          {(id) => (
+          {(control) => (
             <TextInput
-              id={id}
+              {...control}
               type="password"
               autoComplete="new-password"
               minLength={MIN_PASSWORD_LENGTH}
@@ -100,9 +100,9 @@ function PasswordCard() {
           )}
         </Field>
         <Field label="Confirmar nova senha">
-          {(id) => (
+          {(control) => (
             <TextInput
-              id={id}
+              {...control}
               type="password"
               autoComplete="new-password"
               required
@@ -174,7 +174,7 @@ function TwoFactorCard() {
     }
   };
 
-  const codeInput = (id: string) => (
+  const codeInput = ({ id }: { id: string }) => (
     <TextInput
       id={id}
       inputMode="numeric"
@@ -205,9 +205,9 @@ function TwoFactorCard() {
             Ativa. O login pede a senha e o código do app autenticador.
           </p>
           <Field label="Senha">
-            {(id) => (
+            {(control) => (
               <TextInput
-                id={id}
+                {...control}
                 type="password"
                 required
                 value={password}

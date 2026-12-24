@@ -7,13 +7,19 @@ import {
   adminContentSchema,
   type PortfolioContent,
   type PortfolioSection,
-  portfolioSchema,
   portfolioSections,
   savedContentSchema,
 } from '@devprofile/shared';
 import { Button, Notice, PageHeader } from '@/components/admin/ui';
 import { AdminApiError, adminFetch } from '@/lib/admin-api';
 import { cn } from '@/lib/cn';
+import {
+  type ContentIssue,
+  findIssues,
+  focusPath,
+  IssuesProvider,
+  PathScope,
+} from './issues';
 import { sectionLabels } from './labels';
 import {
   CertificationsSection,
@@ -58,21 +64,18 @@ function normalize(content: PortfolioContent): PortfolioContent {
   };
 }
 
-function readablePath(path: (string | number)[]) {
-  const [section, index, ...rest] = path;
-  const label = sectionLabels[section as PortfolioSection] ?? String(section);
-  if (typeof index !== 'number')
-    return [label, index, ...rest].filter((p) => p !== undefined).join(' › ');
-  return [label, `item ${index + 1}`, rest.join('.')]
-    .filter(Boolean)
-    .join(' › ');
-}
+const DRAFT_KEY = 'dp-admin-draft';
+const NO_ISSUES: ContentIssue[] = [];
+const MAX_LISTED_ISSUES = 12;
+
+type StoredDraft = { version: string; content: PortfolioContent };
 
 type Status =
   | { kind: 'idle' }
   | { kind: 'saved' }
   | { kind: 'conflict' }
-  | { kind: 'invalid'; issues: string[] }
+  | { kind: 'restored' }
+  | { kind: 'invalid' }
   | { kind: 'error'; message: string };
 
 export function ContentEditor() {
@@ -89,13 +92,23 @@ export function ContentEditor() {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [focusOn, setFocusOn] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     try {
       const data = await adminFetch('/content', adminContentSchema);
-      setDraft(data.content);
+      const stored = sessionStorage.getItem(DRAFT_KEY);
+      const pending = stored ? (JSON.parse(stored) as StoredDraft) : null;
+      setDraft(pending?.content ?? data.content);
       setSaved(JSON.stringify(normalize(data.content)));
-      setVersion(data.version);
-      setStatus({ kind: 'idle' });
+      setVersion(pending?.version ?? data.version);
+      setStatus({
+        kind: !pending
+          ? 'idle'
+          : pending.version === data.version
+            ? 'restored'
+            : 'conflict',
+      });
     } catch (err) {
       setLoadError((err as Error).message);
     }
@@ -109,6 +122,30 @@ export function ContentEditor() {
     () => draft !== null && JSON.stringify(normalize(draft)) !== saved,
     [draft, saved],
   );
+
+  useEffect(() => {
+    if (!draft) return;
+    if (dirty)
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ version, content: draft } satisfies StoredDraft),
+      );
+    else sessionStorage.removeItem(DRAFT_KEY);
+  }, [dirty, draft, version]);
+
+  const issues = useMemo(
+    () =>
+      draft && status.kind === 'invalid'
+        ? findIssues(normalize(draft))
+        : NO_ISSUES,
+    [draft, status.kind],
+  );
+
+  useEffect(() => {
+    if (!focusOn?.startsWith(section)) return;
+    focusPath(focusOn);
+    setFocusOn(null);
+  }, [focusOn, section]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -130,33 +167,29 @@ export function ContentEditor() {
   const save = async () => {
     if (!draft) return;
     const content = normalize(draft);
-    const check = portfolioSchema.safeParse(content);
-    if (!check.success) {
-      setStatus({
-        kind: 'invalid',
-        issues: check.error.issues.map(
-          (i) => `${readablePath(i.path as (string | number)[])}: ${i.message}`,
-        ),
-      });
+    const [firstIssue] = findIssues(content);
+    if (firstIssue) {
+      setStatus({ kind: 'invalid' });
+      goToIssue(firstIssue);
       return;
     }
     setSaving(true);
     try {
       const result = await adminFetch('/content', savedContentSchema, {
         method: 'PUT',
-        body: { content: check.data, version },
+        body: { content, version },
       });
       setVersion(result.version);
       setSaved(JSON.stringify(content));
-      setDraft(check.data);
+      setDraft(content);
       setStatus({ kind: 'saved' });
     } catch (err) {
       if (err instanceof AdminApiError && err.code === 'VERSION_CONFLICT') {
         setStatus({ kind: 'conflict' });
       } else if (err instanceof AdminApiError && err.details.length) {
         setStatus({
-          kind: 'invalid',
-          issues: err.details.map((d) => `${d.path}: ${d.message}`),
+          kind: 'error',
+          message: err.details.map((d) => `${d.path}: ${d.message}`).join('; '),
         });
       } else {
         setStatus({ kind: 'error', message: (err as Error).message });
@@ -166,12 +199,23 @@ export function ContentEditor() {
     }
   };
 
+  const reloadSaved = () => {
+    sessionStorage.removeItem(DRAFT_KEY);
+    void load();
+  };
+
   const discard = () => {
-    if (window.confirm('Descartar as alterações não salvas?')) void load();
+    if (window.confirm('Descartar as alterações não salvas?')) reloadSaved();
   };
 
   const go = (next: PortfolioSection) =>
     router.replace(`/admin/content?section=${next}`, { scroll: false });
+
+  const goToIssue = ({ path }: ContentIssue) => {
+    const target = path.split('.')[0] as PortfolioSection;
+    if (target !== section) go(target);
+    setFocusOn(path);
+  };
 
   if (loadError) return <Notice tone="error">{loadError}</Notice>;
   if (!draft)
@@ -201,6 +245,17 @@ export function ContentEditor() {
         <span className={cn('text-sm', dirty ? 'text-post' : 'text-soft')}>
           {dirty ? '● Alterações não salvas' : 'Tudo salvo'}
         </span>
+        {issues[0] && (
+          <button
+            type="button"
+            onClick={() => goToIssue(issues[0]!)}
+            className="text-sm text-del underline underline-offset-4 pointer-coarse:min-h-11"
+          >
+            {issues.length === 1
+              ? '1 campo para corrigir'
+              : `${issues.length} campos para corrigir`}
+          </button>
+        )}
         <span className="ml-auto flex gap-2">
           <Button variant="ghost" onClick={discard} disabled={!dirty || saving}>
             <RotateCcw className="size-4" aria-hidden /> Descartar
@@ -216,6 +271,11 @@ export function ContentEditor() {
         {status.kind === 'saved' && (
           <Notice tone="success">Salvo. O site já mostra a nova versão.</Notice>
         )}
+        {status.kind === 'restored' && dirty && (
+          <Notice tone="info">
+            Recuperamos as alterações que você ainda não tinha salvado.
+          </Notice>
+        )}
         {status.kind === 'error' && (
           <Notice tone="error">{status.message}</Notice>
         )}
@@ -223,23 +283,31 @@ export function ContentEditor() {
           <Notice tone="error">
             O conteúdo foi alterado em outra aba ou sessão depois que você abriu
             o editor.{' '}
-            <button
-              type="button"
-              className="underline"
-              onClick={() => void load()}
-            >
+            <button type="button" className="underline" onClick={reloadSaved}>
               Recarregar a versão atual
             </button>{' '}
             (suas alterações daqui serão perdidas).
           </Notice>
         )}
-        {status.kind === 'invalid' && (
+        {issues.length > 0 && (
           <Notice tone="error">
             <p className="mb-1 font-medium">Corrija antes de salvar:</p>
             <ul className="list-disc space-y-0.5 pl-5">
-              {status.issues.slice(0, 12).map((issue) => (
-                <li key={issue}>{issue}</li>
+              {issues.slice(0, MAX_LISTED_ISSUES).map((issue) => (
+                <li key={`${issue.path} ${issue.message}`}>
+                  <button
+                    type="button"
+                    onClick={() => goToIssue(issue)}
+                    className="text-left underline underline-offset-4 pointer-coarse:min-h-11"
+                  >
+                    {issue.label}
+                  </button>
+                  : {issue.message}
+                </li>
               ))}
+              {issues.length > MAX_LISTED_ISSUES && (
+                <li>e mais {issues.length - MAX_LISTED_ISSUES}</li>
+              )}
             </ul>
           </Notice>
         )}
@@ -268,7 +336,11 @@ export function ContentEditor() {
           ))}
         </nav>
         <div className="min-w-0">
-          <View content={draft} update={update} />
+          <IssuesProvider value={issues}>
+            <PathScope name={section}>
+              <View content={draft} update={update} />
+            </PathScope>
+          </IssuesProvider>
         </div>
       </div>
     </>

@@ -23,6 +23,7 @@ import {
   formatDateTime,
 } from '@/components/admin/ui';
 import { AdminApiError, adminFetch } from '@/lib/admin-api';
+import { copyText } from '@/lib/clipboard';
 
 export default function MediaPage() {
   return (
@@ -46,7 +47,11 @@ function MediaView() {
   }, []);
 
   const copyMarkdown = async (item: MediaItem) => {
-    await navigator.clipboard.writeText(`![Descreva a imagem](${item.url})`);
+    const text = `![Descreva a imagem](${item.url})`;
+    if (!(await copyText(text))) {
+      window.prompt('O navegador não deixou copiar. Copie daqui:', text);
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };

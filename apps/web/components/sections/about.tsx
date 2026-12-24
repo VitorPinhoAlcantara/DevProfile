@@ -68,9 +68,7 @@ export async function AboutSection({
             />
             {openToWork ? t('openToWork') : t('notLooking')}
             {openToWork && workModes && (
-              <span className="hidden text-get/80 sm:inline">
-                · {workModes}
-              </span>
+              <span className="hidden sm:inline">· {workModes}</span>
             )}
           </p>
         </div>

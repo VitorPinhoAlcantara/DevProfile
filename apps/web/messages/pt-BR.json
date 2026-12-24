@@ -117,7 +117,8 @@
     "builtWith": "NestJS · PostgreSQL · Next.js"
   },
   "palette": {
-    "placeholder": "Buscar seção, projeto ou ação…",
+    "placeholder": "Buscar seção, projeto ou tecnologia…",
+    "skills": "Tecnologias",
     "empty": "Nada encontrado.",
     "sections": "Seções",
     "projects": "Projetos",
@@ -130,6 +131,8 @@
   "notFound": {
     "title": "Página não encontrada",
     "description": "O endereço que você tentou abrir não existe.",
-    "back": "Voltar ao início"
+    "back": "Voltar ao início",
+    "projects": "Ver projetos",
+    "cv": "Baixar currículo"
   }
 }

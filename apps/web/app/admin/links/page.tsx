@@ -21,6 +21,7 @@ import {
   TextInput,
 } from '@/components/admin/ui';
 import { AdminApiError, adminFetch } from '@/lib/admin-api';
+import { copyText } from '@/lib/clipboard';
 
 const mediumLabels: Record<(typeof linkMediums)[number], string> = {
   curriculo: 'Currículo enviado',
@@ -162,7 +163,11 @@ function LinksView() {
   };
 
   const copy = async (link: ShortLink) => {
-    await navigator.clipboard.writeText(link.url);
+    const text = link.url;
+    if (!(await copyText(text))) {
+      window.prompt('O navegador não deixou copiar. Copie daqui:', text);
+      return;
+    }
     setCopied(link.id);
     setTimeout(() => setCopied(null), 1500);
   };
@@ -193,9 +198,9 @@ function LinksView() {
               hint="A empresa, a rede ou o lugar onde o link vai aparecer. Vira utm_source."
               error={errors.source}
             >
-              {(id) => (
+              {(control) => (
                 <TextInput
-                  id={id}
+                  {...control}
                   required
                   value={form.source}
                   placeholder="empresa-x"
@@ -214,9 +219,9 @@ function LinksView() {
               hint="Vira utm_medium. Currículo enviado libera o PDF personalizado."
               error={errors.medium}
             >
-              {(id) => (
+              {(control) => (
                 <Select
-                  id={id}
+                  {...control}
                   value={form.medium}
                   onChange={(e) => set({ medium: e.target.value })}
                 >
@@ -236,9 +241,9 @@ function LinksView() {
               hint="Para separar envios da mesma fonte, como a vaga. Vira utm_campaign."
               error={errors.campaign}
             >
-              {(id) => (
+              {(control) => (
                 <TextInput
-                  id={id}
+                  {...control}
                   value={form.campaign}
                   placeholder="vaga-backend"
                   onChange={(e) => set({ campaign: e.target.value })}
@@ -250,9 +255,9 @@ function LinksView() {
               hint={`O link fica /r/${form.slug || '…'} no seu domínio.`}
               error={errors.slug}
             >
-              {(id) => (
+              {(control) => (
                 <TextInput
-                  id={id}
+                  {...control}
                   required
                   value={form.slug}
                   onChange={(e) => {
@@ -267,18 +272,18 @@ function LinksView() {
               hint="Caminho no site: / para o início, /projects/streeturban para um projeto."
               error={errors.destination}
             >
-              {(id) => (
+              {(control) => (
                 <TextInput
-                  id={id}
+                  {...control}
                   value={form.destination}
                   onChange={(e) => set({ destination: e.target.value })}
                 />
               )}
             </Field>
             <Field label="Nota (opcional)" error={errors.note}>
-              {(id) => (
+              {(control) => (
                 <TextInput
-                  id={id}
+                  {...control}
                   value={form.note}
                   placeholder="Para quem foi, quando…"
                   onChange={(e) => set({ note: e.target.value })}

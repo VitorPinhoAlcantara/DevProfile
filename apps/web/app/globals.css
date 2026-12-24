@@ -12,12 +12,12 @@
   --text: #0f1b2d;
   --muted: #4b5b70;
   --soft: #626e80;
-  --accent: #2563eb;
-  --accent-soft: rgb(37 99 235 / 0.1);
+  --accent: #1f5ae0;
+  --accent-soft: rgb(31 90 224 / 0.1);
   --on-accent: #ffffff;
-  --get: #15803d;
+  --get: #166534;
   --get-soft: rgb(21 128 61 / 0.1);
-  --post: #b45309;
+  --post: #92400e;
   --post-soft: rgb(180 83 9 / 0.1);
   --patch: #7e22ce;
   --patch-soft: rgb(126 34 206 / 0.1);

@@ -25,6 +25,9 @@ export default function MessagesPage() {
 function MessagesView() {
   const [messages, setMessages] = useState<ContactMessage[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ id: string; text: string } | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
     try {
@@ -37,6 +40,19 @@ function MessagesView() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const attempt = async (
+    { id }: ContactMessage,
+    prefix: string,
+    action: () => Promise<void>,
+  ) => {
+    setFailed(null);
+    try {
+      await action();
+    } catch (err) {
+      setFailed({ id, text: `${prefix} ${(err as Error).message}` });
+    }
+  };
 
   const mark = async (message: ContactMessage, read: boolean) => {
     const updated = await adminFetch(
@@ -119,7 +135,11 @@ function MessagesView() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   variant="ghost"
-                  onClick={() => void mark(message, !message.readAt)}
+                  onClick={() =>
+                    void attempt(message, 'Não foi possível marcar.', () =>
+                      mark(message, !message.readAt),
+                    )
+                  }
                 >
                   {message.readAt ? (
                     <Mail className="size-4" aria-hidden />
@@ -131,11 +151,20 @@ function MessagesView() {
                 <Button
                   variant="ghost"
                   className="hover:text-del"
-                  onClick={() => void remove(message)}
+                  onClick={() =>
+                    void attempt(message, 'Não foi possível apagar.', () =>
+                      remove(message),
+                    )
+                  }
                 >
                   <Trash2 className="size-4" aria-hidden /> Apagar
                 </Button>
               </div>
+              {failed?.id === message.id && (
+                <p role="alert" className="mt-2 text-sm text-del">
+                  {failed.text}
+                </p>
+              )}
             </li>
           ))}
         </ul>

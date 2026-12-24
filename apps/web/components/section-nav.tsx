@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useEffect, useRef } from 'react';
 import { useWorkspace } from '@/components/workspace-provider';
 import { MethodPill } from '@/components/ui/method-pill';
 import { cn } from '@/lib/cn';
@@ -32,10 +33,7 @@ export function SectionNav() {
               >
                 <span className="block text-sm">{t(section.id)}</span>
                 <span className="mt-0.5 flex items-center gap-1.5 text-soft">
-                  <MethodPill
-                    method={section.method}
-                    className="text-[0.5625rem]"
-                  />
+                  <MethodPill method={section.method} />
                   <code className="font-mono text-[0.6875rem]">
                     {shortPath(section.endpoint)}
                   </code>
@@ -52,13 +50,24 @@ export function SectionNav() {
 export function SectionTabs() {
   const t = useTranslations('nav');
   const { activeSection } = useWorkspace();
+  const list = useRef<HTMLUListElement>(null);
+
+  useEffect(() => {
+    const tab = list.current?.querySelector<HTMLElement>('[aria-current]');
+    if (!list.current || !tab) return;
+    list.current.scrollLeft =
+      tab.offsetLeft - (list.current.clientWidth - tab.offsetWidth) / 2;
+  }, [activeSection]);
 
   return (
     <nav
       aria-label={t('label')}
       className="sticky top-14 z-20 -mx-4 border-b border-line bg-bg/90 backdrop-blur sm:-mx-6 lg:hidden"
     >
-      <ul className="flex gap-1 overflow-x-auto px-4 sm:px-6 [scrollbar-width:none]">
+      <ul
+        ref={list}
+        className="flex gap-1 overflow-x-auto mask-r-from-[calc(100%-3rem)] pr-12 pl-4 [scrollbar-width:none] sm:pl-6"
+      >
         {sections.map((section) => {
           const active = section.id === activeSection;
           return (

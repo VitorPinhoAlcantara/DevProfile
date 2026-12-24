@@ -3,6 +3,7 @@
 import { Command } from 'cmdk';
 import {
   BookOpen,
+  Braces,
   Code2,
   FolderGit2,
   Hash,
@@ -19,8 +20,10 @@ import { sections } from '@/lib/sections';
 
 export function CommandPalette({
   projects,
+  skills,
 }: {
   projects: { slug: string; name: string }[];
+  skills: string[];
 }) {
   const t = useTranslations('palette');
   const tNav = useTranslations('nav');
@@ -124,6 +127,18 @@ export function CommandPalette({
           >
             {t('apiDocs')}
           </Item>
+        </Group>
+
+        <Group heading={t('skills')}>
+          {skills.map((skill) => (
+            <Item
+              key={skill}
+              icon={<Braces className="size-4" />}
+              onSelect={run(() => goToSection('skills'))}
+            >
+              {skill}
+            </Item>
+          ))}
         </Group>
       </Command.List>
     </Command.Dialog>
