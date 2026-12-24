@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "devprofile": {
+      "type": "http",
+      "url": "http://192.168.15.3:20001/api/mcp",
+      "headers": {
+        "Authorization": "Bearer ${DEVPROFILE_MCP_TOKEN:-}"
+      }
+    },
+    "devprofile-dev": {
+      "type": "http",
+      "url": "http://192.168.15.3:20007/api/mcp"
+    }
+  }
+}

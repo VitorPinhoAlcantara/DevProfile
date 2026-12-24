@@ -100,3 +100,13 @@ Eventos registrados:
 - `contact-click` (`kind`, `place`);
 - `project-link` (`project`, `kind`);
 - `contact-form-sent`.
+
+## MCP
+
+A api tem um servidor MCP em `/api/mcp` para ler e editar o conteúdo, ver e desfazer o histórico e listar imagens. O envio de imagem é um POST multipart em `/api/mcp/media`, no campo `file`. Cada edição é publicada na hora.
+
+Ele fica desligado até `MCP_TOKEN` ter pelo menos 32 caracteres (gere com `openssl rand -hex 32`). Só atende a rede local: responde 404 ao que chega pelo túnel do Cloudflare, por um domínio ou de um IP público. Para revogar o acesso, troque o token e recrie o container da api.
+
+O `.mcp.json` já aponta para produção (`devprofile`, que lê o token de `DEVPROFILE_MCP_TOKEN`) e para o ambiente de dev (`devprofile-dev`, sem token).
+
+Em desenvolvimento, `DEV_OPEN_ADMIN=1` abre o admin e o MCP sem senha e recusa pedidos de fora da rede local. A variável é ignorada com `NODE_ENV=production`. `HOST` define o IP em que a api escuta.

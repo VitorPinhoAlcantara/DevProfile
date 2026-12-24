@@ -6,5 +6,6 @@ import { RevalidationService } from './revalidation.service.js';
 @Module({
   controllers: [AdminController],
   providers: [ContentAdminService, RevalidationService],
+  exports: [ContentAdminService],
 })
 export class AdminModule {}

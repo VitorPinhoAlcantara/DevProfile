@@ -7,6 +7,7 @@ import { CvModule } from './cv/cv.module.js';
 import { LinksModule } from './links/links.module.js';
 import { ContactModule } from './contact/contact.module.js';
 import { HealthModule } from './health/health.module.js';
+import { McpModule } from './mcp/mcp.module.js';
 import { MediaModule } from './media/media.module.js';
 import { OpenApiModule } from './openapi/openapi.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -24,6 +25,7 @@ import { PublicContentModule } from './public/public-content.module.js';
     MediaModule,
     CvModule,
     LinksModule,
+    McpModule,
     OpenApiModule,
   ],
 })

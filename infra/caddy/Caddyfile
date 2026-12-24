@@ -12,6 +12,12 @@
 	@plainHttp header Cf-Visitor *"scheme":"http"*
 	redir @plainHttp https://{host}{uri} 308
 
+	handle /api/mcp* {
+		@tunnel header Cf-Ray *
+		respond @tunnel 404
+		reverse_proxy api:3001
+	}
+
 	handle /api/* {
 		reverse_proxy api:3001
 	}

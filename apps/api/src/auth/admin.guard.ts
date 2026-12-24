@@ -8,6 +8,7 @@ import {
 import type { Request } from 'express';
 import { ADMIN_HEADER } from '@devprofile/shared';
 import { ApiException } from '../common/api.exception.js';
+import { devOpenAdmin } from '../common/local-network.js';
 import type { User } from '../generated/prisma/client.js';
 import { SESSION_COOKIE, SessionsService } from './sessions.service.js';
 
@@ -29,8 +30,12 @@ export class AdminGuard implements CanActivate {
     const token = (req.cookies as Record<string, string> | undefined)?.[
       SESSION_COOKIE
     ];
-    const user = token ? await this.sessions.findUser(token) : null;
-    if (!user || !token) {
+    const user = devOpenAdmin()
+      ? await this.sessions.devAdmin()
+      : token
+        ? await this.sessions.findUser(token)
+        : null;
+    if (!user) {
       throw new ApiException(
         HttpStatus.UNAUTHORIZED,
         'UNAUTHENTICATED',
@@ -45,7 +50,7 @@ export class AdminGuard implements CanActivate {
       );
     }
     req.admin = user;
-    req.sessionToken = token;
+    req.sessionToken = token ?? '';
     return true;
   }
 }

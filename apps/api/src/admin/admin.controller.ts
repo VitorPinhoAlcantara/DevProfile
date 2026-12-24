@@ -13,7 +13,6 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import {
   adminContentSchema,
@@ -24,7 +23,6 @@ import {
   dashboardSchema,
   historyEntrySchema,
   markMessageInputSchema,
-  type MediaItem,
   mediaItemSchema,
   saveContentInputSchema,
   savedContentSchema,
@@ -33,18 +31,16 @@ import { AdminGuard, CurrentAdmin } from '../auth/admin.guard.js';
 import { ApiException } from '../common/api.exception.js';
 import { ApiRoute } from '../common/api-route.decorator.js';
 import { ValidBody, ValidParams } from '../common/validation.js';
-import type { Media, User } from '../generated/prisma/client.js';
+import type { User } from '../generated/prisma/client.js';
+import { MediaStorage, mediaDir } from '../media/media-storage.js';
 import {
-  MediaStorage,
-  mediaDir,
-  mediaUrl,
-  UnsupportedMediaError,
-} from '../media/media-storage.js';
+  ImageUploadInterceptor,
+  saveUpload,
+  toMediaItem,
+} from '../media/media-upload.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { versionTag } from '../public/localize.js';
 import { ContentAdminService } from './content-admin.service.js';
-
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 const idParams = z.object({ id: z.string().uuid() });
 const keyParams = z.object({
@@ -56,19 +52,6 @@ const unauthorized = {
   schema: apiErrorSchema,
 };
 const notFound = { description: 'Não encontrado', schema: apiErrorSchema };
-
-const toMediaItem = (media: Media): MediaItem => ({
-  id: media.id,
-  key: media.storageKey,
-  url: mediaUrl(media.storageKey),
-  ref: `media:${media.storageKey}`,
-  originalName: media.originalName,
-  mimeType: media.mimeType,
-  sizeBytes: media.sizeBytes,
-  width: media.width,
-  height: media.height,
-  createdAt: media.createdAt.toISOString(),
-});
 
 const toMessage = (m: {
   id: string;
@@ -232,11 +215,7 @@ export class AdminController {
   }
 
   @Post('media')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
-    }),
-  )
+  @UseInterceptors(ImageUploadInterceptor)
   @ApiRoute({
     summary: 'Enviar imagem',
     description:
@@ -252,27 +231,7 @@ export class AdminController {
     },
   })
   async upload(@UploadedFile() file: Express.Multer.File | undefined) {
-    if (!file) {
-      throw new ApiException(
-        HttpStatus.BAD_REQUEST,
-        'FILE_MISSING',
-        'Envie o arquivo no campo "file".',
-      );
-    }
-    try {
-      return toMediaItem(
-        await this.storage.save(file.buffer, file.originalname),
-      );
-    } catch (error) {
-      if (error instanceof UnsupportedMediaError) {
-        throw new ApiException(
-          HttpStatus.BAD_REQUEST,
-          'UNSUPPORTED_MEDIA',
-          'Envie uma imagem JPG, PNG, WebP ou GIF.',
-        );
-      }
-      throw error;
-    }
+    return saveUpload(this.storage, file);
   }
 
   @Delete('media/:key')

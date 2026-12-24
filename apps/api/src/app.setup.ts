@@ -2,8 +2,10 @@ import { Reflector } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { apiReference } from '@scalar/nestjs-api-reference';
 import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { z } from 'zod';
+import { devOpenAdmin, isLocalRequest } from './common/local-network.js';
 import { ApiExceptionFilter } from './common/api-exception.filter.js';
 import { ResponseContractInterceptor } from './common/response-contract.interceptor.js';
 
@@ -19,6 +21,17 @@ export function configureApp(app: NestExpressApplication) {
   // CSP is off because the docs page loads the Scalar bundle from its CDN; the rest is JSON.
   app.use(helmet({ contentSecurityPolicy: false }));
   app.use(cookieParser());
+  if (devOpenAdmin()) {
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      if (isLocalRequest(req)) return next();
+      res.status(403).json({
+        error: {
+          code: 'LOCAL_ONLY',
+          message: 'O ambiente de desenvolvimento só atende a rede local.',
+        },
+      });
+    });
+  }
   app.useGlobalFilters(new ApiExceptionFilter());
   if (process.env.NODE_ENV !== 'production') {
     app.useGlobalInterceptors(
