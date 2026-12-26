@@ -34,6 +34,16 @@ export function landingUrl(link: ShortLink, lang?: 'pt' | 'en') {
   return url.toString();
 }
 
+export function linkerFor(slug: string, lang: 'pt' | 'en'): CvLinker {
+  const site = new URL(siteUrl());
+  return (key, href) => {
+    if (!/^https?:\/\//.test(href)) return href;
+    return new URL(href).host === site.host
+      ? `${site.origin}/r/${slug}${lang === 'en' ? '/en' : ''}`
+      : `${site.origin}/r/${slug}/${key}`;
+  };
+}
+
 @Injectable()
 export class LinksService {
   private readonly logger = new Logger(LinksService.name);
@@ -51,15 +61,10 @@ export class LinksService {
       (slug ? await this.find(slug) : null) ??
       (await this.find(DEFAULT_CV_LINK));
     if (!link) return { slug: null, linker: undefined };
-    const site = new URL(siteUrl());
-    const lang = locale === 'en' ? 'en' : 'pt';
-    const linker: CvLinker = (key, href) => {
-      if (!/^https?:\/\//.test(href)) return href;
-      return new URL(href).host === site.host
-        ? `${site.origin}/r/${link.slug}${lang === 'en' ? '/en' : ''}`
-        : `${site.origin}/r/${link.slug}/${key}`;
+    return {
+      slug: link.slug,
+      linker: linkerFor(link.slug, locale === 'en' ? 'en' : 'pt'),
     };
-    return { slug: link.slug, linker };
   }
 
   countClick(id: string) {

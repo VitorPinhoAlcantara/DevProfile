@@ -5,7 +5,8 @@ import { ApiRoute } from '../common/api-route.decorator.js';
 import { clientIp } from '../common/client-ip.js';
 import { ValidParams } from '../common/validation.js';
 import { exportPortfolio } from '../content/export-portfolio.js';
-import { cvLinkTargets } from '../cv/cv-data.js';
+import type { CvDocument } from '@devprofile/shared';
+import { buildCvDocument, cvLinkTargets } from '../cv/cv-data.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LinksService, landingUrl, siteUrl } from './links.service.js';
 
@@ -40,7 +41,14 @@ export class RedirectController {
     if (key === 'pt' || key === 'en')
       return res.redirect(302, landingUrl(link, key));
 
-    const target = cvLinkTargets(await exportPortfolio(this.prisma)).get(key);
+    const application = await this.prisma.cvApplication.findUnique({
+      where: { linkId: link.id },
+      select: { document: true },
+    });
+    const document = application
+      ? (application.document as CvDocument)
+      : buildCvDocument(await exportPortfolio(this.prisma), 'pt-BR');
+    const target = cvLinkTargets(document).get(key);
     if (!target) return res.redirect(302, landingUrl(link));
     this.links.reportOutboundClick(link, key, {
       userAgent: req.headers['user-agent'],

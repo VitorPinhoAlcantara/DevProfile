@@ -1,4 +1,11 @@
-import type { cvProfiles, Locale, PortfolioContent } from '@devprofile/shared';
+import {
+  CV_HREF,
+  type CvDocument,
+  type CvSectionKey,
+  type cvProfiles,
+  type Locale,
+  type PortfolioContent,
+} from '@devprofile/shared';
 
 type CvProfile = (typeof cvProfiles)[number];
 
@@ -6,58 +13,15 @@ type CvProfile = (typeof cvProfiles)[number];
 // Typst/DOCX templates only lay text out. Follows the spec in
 // docs/research/modelos-de-curriculo/relatorio.md.
 
-export type CvLink = { text: string; url: string | null };
-
-export type CvSectionKey =
-  | 'intro'
-  | 'skills'
-  | 'experience'
-  | 'projects'
-  | 'education'
-  | 'certifications'
-  | 'languages';
-
-export type CvData = {
-  lang: 'pt' | 'en';
-  font: 'sans' | 'serif';
-  title: string;
-  name: string;
-  contacts: CvLink[];
-  order: CvSectionKey[];
-  headings: Record<CvSectionKey, string>;
-  intro: string;
-  skills: { label: string; items: string }[];
-  experience: {
-    role: string;
-    company: string;
-    detail: string | null;
-    period: string;
-    bullets: string[];
-  }[];
-  projects: {
-    name: string;
-    stack: string | null;
-    link: CvLink | null;
-    period: string | null;
-    bullets: string[];
-  }[];
-  education: { degree: string; institution: string; period: string }[];
-  certifications: {
-    name: string;
-    issuer: string;
-    date: string;
-    link: CvLink | null;
-  }[];
-  languages: string[];
-};
+export type CvData = CvDocument & { title: string };
 
 export const sectionOrder: Record<CvProfile, CvSectionKey[]> = {
   JUNIOR: [
     'intro',
-    'skills',
     'experience',
-    'projects',
     'education',
+    'projects',
+    'skills',
     'certifications',
     'languages',
   ],
@@ -74,6 +38,21 @@ export const sectionOrder: Record<CvProfile, CvSectionKey[]> = {
 
 /** More than this turns the project line into a keyword list; the skills section has the rest. */
 const MAX_STACK = 6;
+
+const MONTHS_PT = [
+  'jan.',
+  'fev.',
+  'mar.',
+  'abr.',
+  'maio',
+  'jun.',
+  'jul.',
+  'ago.',
+  'set.',
+  'out.',
+  'nov.',
+  'dez.',
+];
 
 const MONTHS_EN = [
   'Jan',
@@ -93,10 +72,11 @@ const MONTHS_EN = [
 export function cvDate(value: string, lang: 'pt' | 'en') {
   const [year, month] = value.split('-');
   if (!month) return year!;
-  return lang === 'en'
-    ? `${MONTHS_EN[Number(month) - 1]} ${year}`
-    : `${month}/${year}`;
+  const months = lang === 'en' ? MONTHS_EN : MONTHS_PT;
+  return `${months[Number(month) - 1]} ${year}`;
 }
+
+const numericDate = (value: string) => value.split('-').reverse().join('/');
 
 export function cvPeriod(
   period: { start: string; end: string | null },
@@ -116,25 +96,25 @@ const LEVELS: Record<string, { pt: string; en: string }> = {
   INTERMEDIATE: { pt: 'Intermediário', en: 'Intermediate' },
   ADVANCED: { pt: 'Avançado', en: 'Advanced' },
   FLUENT: { pt: 'Fluente', en: 'Fluent' },
-  NATIVE: { pt: 'Nativo', en: 'Native' },
+  NATIVE: { pt: 'Língua materna', en: 'Native' },
 };
 
 const HEADINGS = {
   pt: {
-    summary: 'Resumo',
+    summary: 'Resumo Profissional',
     objective: 'Objetivo',
-    skills: 'Habilidades Técnicas',
-    experience: 'Experiência',
+    skills: 'Competências',
+    experience: 'Experiência Profissional',
     projects: 'Projetos',
-    education: 'Formação',
+    education: 'Formação Acadêmica',
     certifications: 'Certificações',
     languages: 'Idiomas',
   },
   en: {
-    summary: 'Summary',
+    summary: 'Professional Summary',
     objective: 'Objective',
-    skills: 'Technical Skills',
-    experience: 'Experience',
+    skills: 'Skills',
+    experience: 'Professional Experience',
     projects: 'Projects',
     education: 'Education',
     certifications: 'Certifications',
@@ -142,16 +122,9 @@ const HEADINGS = {
   },
 };
 
-/** URLs print without the scheme (`github.com/user`), as the research recommends. */
-const printable = (href: string) =>
-  href
-    .replace(/^https?:\/\//, '')
-    .replace(/^www\./, '')
-    .replace(/\/$/, '');
-
 export type CvLinker = (key: string, href: string) => string;
 
-const toKey = (text: string) =>
+export const toKey = (text: string) =>
   text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -159,82 +132,51 @@ const toKey = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-export function buildCvData(
+export function buildCvDocument(
   content: PortfolioContent,
   locale: Locale,
-  link: CvLinker = (_, href) => href,
-): CvData {
+): CvDocument {
   const lang = locale === 'en' ? 'en' : 'pt';
   const h = HEADINGS[lang];
   const { profile, settings } = content;
-  const cv = <T extends { showOnCv: boolean }>(items: T[]) =>
-    items.filter((i) => i.showOnCv);
+  const internship = settings.cvProfile === 'INTERNSHIP';
 
-  const softCategories = content.skillCategories.filter(
-    (c) => c.kind === 'SOFT',
-  );
-  const softNames = new Set(
-    softCategories.flatMap((c) => c.skills.map((s) => s.name)),
-  );
-  const skillLabel = (name: string) => {
-    const skill = content.skillCategories
-      .flatMap((c) => c.skills)
-      .find((s) => s.name === name);
-    return lang === 'en' ? (skill?.nameEn ?? name) : name;
+  const usedKeys = new Set<string>();
+  const uniqueKey = (name: string) => {
+    const base = name.slice(0, 70);
+    let key = base;
+    for (let n = 2; usedKeys.has(key); n++) key = `${base}-${n}`;
+    usedKeys.add(key);
+    return key;
   };
-  // Stack lines only list technologies that are themselves marked for the CV.
-  const cvSkillNames = new Set(
-    content.skillCategories.flatMap((c) =>
-      c.skills.filter((s) => s.showOnCv).map((s) => s.name),
-    ),
+
+  const softNames = new Set(
+    content.skillCategories
+      .filter((c) => c.kind === 'SOFT')
+      .flatMap((c) => c.skills.map((s) => s.name)),
   );
-  // Catalog order (languages first…), so stacks read the same way across projects.
-  const catalogOrder = content.skillCategories.flatMap((c) =>
-    c.skills.map((s) => s.name),
-  );
+  const catalog = content.skillCategories.flatMap((c) => c.skills);
+  const skillLabel = (skill: { name: string; nameEn: string | null }) =>
+    lang === 'en' ? (skill.nameEn ?? skill.name) : skill.name;
+  // Stack lines only list technologies that are themselves marked for the CV,
+  // in catalog order (languages first…), so stacks read the same way across projects.
   const techStack = (names: string[]) =>
-    catalogOrder
+    catalog
       .filter(
-        (n) => names.includes(n) && !softNames.has(n) && cvSkillNames.has(n),
+        (s) => s.showOnCv && names.includes(s.name) && !softNames.has(s.name),
       )
       .slice(0, MAX_STACK)
       .map(skillLabel);
 
-  const skills = content.skillCategories
-    .map((category) => ({
-      label: category.name[lang],
-      items: cv(category.skills).map((s) =>
-        lang === 'en' ? (s.nameEn ?? s.name) : s.name,
-      ),
-    }))
-    .filter((line) => line.items.length > 0)
-    .map((line) => ({ label: line.label, items: line.items.join(', ') }));
-
-  const contacts: CvLink[] = [
-    { text: profile.location[lang], url: null },
-    ...cv(content.contacts).map((c) => ({
-      text: c.value,
-      url:
-        c.kind === 'PHONE' || c.kind === 'EMAIL'
-          ? c.href
-          : c.href.startsWith('http')
-            ? link(c.kind.toLowerCase(), c.href)
-            : null,
-    })),
-  ];
-
   return {
     lang,
     font: settings.cvFont === 'SERIF' ? 'serif' : 'sans',
-    title:
-      lang === 'en'
-        ? `${profile.fullName} — Resume`
-        : `${profile.fullName} — Currículo`,
     name: profile.fullName,
-    contacts,
+    headline: profile.headline[lang],
+    intro: internship ? profile.cvObjective[lang] : profile.cvSummary[lang],
     order: sectionOrder[settings.cvProfile],
     headings: {
-      intro: settings.cvProfile === 'INTERNSHIP' ? h.objective : h.summary,
+      intro: internship ? h.objective : h.summary,
       skills: h.skills,
       experience: h.experience,
       projects: h.projects,
@@ -242,77 +184,127 @@ export function buildCvData(
       certifications: h.certifications,
       languages: h.languages,
     },
-    intro:
-      settings.cvProfile === 'INTERNSHIP'
-        ? profile.cvObjective[lang]
-        : profile.cvSummary[lang],
-    skills,
-    experience: cv(content.experiences).map((e) => ({
-      role: e.role[lang],
-      company: e.company,
-      detail:
+    contacts: content.contacts.map((c) => ({
+      key: uniqueKey(c.kind.toLowerCase()),
+      text: c.kind === 'LINKEDIN' || c.kind === 'GITHUB' ? c.label : c.value,
+      url: CV_HREF.test(c.href) ? c.href : null,
+      show: c.showOnCv,
+    })),
+    skills: content.skillCategories.map((category) => {
+      const items = category.skills.filter((s) => s.showOnCv).map(skillLabel);
+      return { label: category.name[lang], items, show: items.length > 0 };
+    }),
+    experience: content.experiences.map((e) => ({
+      role:
         e.employmentType === 'VOLUNTEER'
-          ? lang === 'en'
-            ? 'Volunteer'
-            : 'Voluntário'
-          : null,
+          ? `${e.role[lang]} (${lang === 'en' ? 'Volunteer' : 'Voluntário'})`
+          : e.role[lang],
+      company: e.company,
       period: cvPeriod(e.period, lang),
       bullets: e.cvBullets[lang].length ? e.cvBullets[lang] : [e.summary[lang]],
+      show: e.showOnCv,
     })),
-    projects: cv(content.projects).map((p) => {
+    projects: content.projects.map((p) => {
       const site = p.links.find((l) => l.kind === 'WEBSITE') ?? p.links[0];
-      const stack = techStack(p.skills);
       return {
         name: lang === 'en' ? (p.nameEn ?? p.name) : p.name,
-        stack: stack.length ? stack.join(', ') : null,
-        link: site
-          ? {
-              text: printable(site.href.split('?')[0]),
-              url: link(`p-${p.slug}`, site.href),
-            }
-          : null,
+        stack: techStack(p.skills).join(', ') || null,
+        link: site ? { key: uniqueKey(`p-${p.slug}`), url: site.href } : null,
         period: p.period ? cvPeriod(p.period, lang) : null,
         bullets: p.cvBullets[lang].length
           ? p.cvBullets[lang]
           : [p.tagline[lang]],
+        show: p.showOnCv,
       };
     }),
-    education: cv(content.education).map((e) => ({
+    education: content.education.map((e) => ({
       degree: e.degree[lang],
       institution: e.institutionShort
         ? `${e.institution} (${e.institutionShort})`
         : e.institution,
-      period:
+      detail:
         e.endIsExpected && e.period.end
           ? lang === 'en'
-            ? `${cvDate(e.period.start, lang)} – Expected ${cvDate(e.period.end, lang)}`
-            : `${cvDate(e.period.start, lang)} – Previsão ${cvDate(e.period.end, lang)}`
-          : cvPeriod(e.period, lang),
+            ? `Expected graduation: ${cvDate(e.period.end, lang)}.`
+            : `Previsão de conclusão em ${numericDate(e.period.end)}.`
+          : null,
+      period: cvPeriod(e.period, lang),
+      show: e.showOnCv,
     })),
-    certifications: cv(content.certifications).map((c) => ({
+    certifications: content.certifications.map((c) => ({
       name: c.name,
-      issuer: c.issuer,
-      date: c.expiresAt
+      detail: c.expiresAt
+        ? lang === 'en'
+          ? `${c.issuer}. Valid until ${cvDate(c.expiresAt, lang)}.`
+          : `${c.issuer}. Válida até ${numericDate(c.expiresAt)}.`
+        : `${c.issuer}.`,
+      period: c.expiresAt
         ? `${cvDate(c.issuedAt, lang)} – ${cvDate(c.expiresAt, lang)}`
         : cvDate(c.issuedAt, lang),
       link: c.credentialUrl
-        ? {
-            text: lang === 'en' ? 'verify' : 'verificar',
-            url: link(`cert-${toKey(c.name)}`, c.credentialUrl),
-          }
+        ? { key: uniqueKey(`cert-${toKey(c.name)}`), url: c.credentialUrl }
         : null,
+      show: c.showOnCv,
     })),
-    languages: cv(content.languages).map(
-      (l) => `${l.name[lang]} (${LEVELS[l.level]![lang]})`,
-    ),
+    languages: content.languages.map((l) => ({
+      name: l.name[lang],
+      level: LEVELS[l.level]![lang],
+      show: l.showOnCv,
+    })),
   };
 }
 
-export function cvLinkTargets(content: PortfolioContent): Map<string, string> {
-  const targets = new Map<string, string>();
-  buildCvData(content, 'pt-BR', (key, href) => {
-    targets.set(key, href);
-    return href;
+export function toCvData(
+  document: CvDocument,
+  link: CvLinker = (_, href) => href,
+): CvData {
+  const shown = <T extends { show: boolean }>(items: T[]) =>
+    items.filter((item) => item.show);
+  const linked = <T extends { link: { key: string; url: string } | null }>(
+    item: T,
+  ) => ({
+    ...item,
+    link: item.link && {
+      ...item.link,
+      url: link(item.link.key, item.link.url),
+    },
   });
-  return targets;
+  return {
+    ...document,
+    title:
+      document.lang === 'en'
+        ? `${document.name} — Resume`
+        : `${document.name} — Currículo`,
+    contacts: shown(document.contacts).map((c) => ({
+      ...c,
+      url: c.url?.startsWith('http') ? link(c.key, c.url) : c.url,
+    })),
+    skills: shown(document.skills).filter((s) => s.items.length > 0),
+    experience: shown(document.experience),
+    projects: shown(document.projects).map(linked),
+    education: shown(document.education),
+    certifications: shown(document.certifications).map(linked),
+    languages: shown(document.languages),
+  };
+}
+
+export const buildCvData = (
+  content: PortfolioContent,
+  locale: Locale,
+  link?: CvLinker,
+) => toCvData(buildCvDocument(content, locale), link);
+
+export const visibleSections = (data: CvData) =>
+  data.order.filter((key) => data[key].length > 0);
+
+export function cvLinkTargets(document: CvDocument): Map<string, string> {
+  return new Map(
+    [
+      ...document.contacts,
+      ...document.projects.flatMap((p) => p.link ?? []),
+      ...document.certifications.flatMap((c) => c.link ?? []),
+    ].flatMap(({ key, url }) =>
+      url?.startsWith('http') ? [[key, url] as const] : [],
+    ),
+  );
 }

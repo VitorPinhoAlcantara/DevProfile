@@ -8,6 +8,8 @@ import { buildCvData, type CvData } from './cv-data.js';
 import { renderCvDocx } from './cv-docx.js';
 import { renderCvPdf } from './cv-renderer.js';
 
+export type CvFormat = 'pdf' | 'docx';
+
 type Generated = {
   data: CvData;
   pdf: Buffer;
@@ -16,6 +18,20 @@ type Generated = {
   docx?: Promise<Buffer>;
   report?: Promise<CvReport>;
 };
+
+export function cvFileName(
+  { name, lang }: Pick<CvData, 'name' | 'lang'>,
+  extension: CvFormat,
+) {
+  const safe = name
+    .normalize('NFD')
+    .replace(/[^a-zA-Z0-9\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-');
+  return lang === 'en'
+    ? `${safe}-Resume-EN.${extension}`
+    : `${safe}-CV-PT.${extension}`;
+}
 
 /**
  * Generates the CV from the current content. Results are cached per content
@@ -56,15 +72,9 @@ export class CvService {
     return generated.report;
   }
 
-  async fileName(locale: Locale, extension: 'pdf' | 'docx') {
+  async fileName(locale: Locale, extension: CvFormat) {
     const { data } = await this.generate(locale);
-    const name = data.name
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/\s+/g, '-');
-    return locale === 'en'
-      ? `${name}-Resume-EN.${extension}`
-      : `${name}-CV-PT.${extension}`;
+    return cvFileName(data, extension);
   }
 
   private async generate(locale: Locale, link?: string): Promise<Generated> {

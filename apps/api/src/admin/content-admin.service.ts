@@ -1,12 +1,17 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   type AdminContent,
+  CV_TARGET_PAGES,
   type HistoryEntry,
+  locales,
   type PortfolioContent,
   portfolioSchema,
   portfolioSections,
 } from '@devprofile/shared';
 import { ApiException } from '../common/api.exception.js';
+import { buildCvData } from '../cv/cv-data.js';
+import { cvPagesError } from '../cv/cv-pages.js';
+import { renderCvPdf } from '../cv/cv-renderer.js';
 import { exportPortfolio } from '../content/export-portfolio.js';
 import {
   importPortfolio,
@@ -73,6 +78,19 @@ export function changeDetails(
   return details;
 }
 
+function checkCvPages(before: PortfolioContent, after: PortfolioContent) {
+  const off = locales.flatMap((locale) => {
+    const next = buildCvData(after, locale);
+    const current = buildCvData(before, locale);
+    if (JSON.stringify(next) === JSON.stringify(current)) return [];
+    const { pages } = renderCvPdf(next);
+    if (pages === CV_TARGET_PAGES || pages === renderCvPdf(current).pages)
+      return [];
+    return [{ lang: next.lang, pages }];
+  });
+  if (off.length) throw cvPagesError(off);
+}
+
 @Injectable()
 export class ContentAdminService {
   constructor(
@@ -92,7 +110,10 @@ export class ContentAdminService {
     content: PortfolioContent,
     expectedVersion: string | null,
     actor: User,
-    action: 'UPDATE' | 'RESTORE' = 'UPDATE',
+    {
+      action = 'UPDATE',
+      confirmPages = false,
+    }: { action?: 'UPDATE' | 'RESTORE'; confirmPages?: boolean } = {},
   ) {
     if (
       expectedVersion !== null &&
@@ -107,6 +128,7 @@ export class ContentAdminService {
     this.checkUniqueCovers(content);
 
     const before = await exportPortfolio(this.prisma);
+    if (action === 'UPDATE' && !confirmPages) checkCvPages(before, content);
     await importPortfolio(this.prisma, content, this.resolveExistingMedia);
     const after = await exportPortfolio(this.prisma);
 
@@ -166,7 +188,7 @@ export class ContentAdminService {
         'Esse registro é de uma versão antiga do formato e não pode ser restaurado.',
       );
     }
-    return this.save(snapshot.data, null, actor, 'RESTORE');
+    return this.save(snapshot.data, null, actor, { action: 'RESTORE' });
   }
 
   private async currentVersion() {

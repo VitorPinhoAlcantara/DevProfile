@@ -526,8 +526,8 @@ export function SettingsSection({ content, update }: SectionProps) {
         label="Fonte do currículo"
         value={content.settings.cvFont}
         options={{
-          SANS: 'Source Sans 3 — sem serifa, leitura rápida na tela',
-          SERIF: 'New Computer Modern — serifada, estilo LaTeX/Jake’s Resume',
+          SANS: 'Source Sans 3 (sem serifa)',
+          SERIF: 'Gelasio (serifada, equivalente à Georgia)',
         }}
         onChange={(cvFont) => update((d) => void (d.settings.cvFont = cvFont))}
         className="max-w-md"

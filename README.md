@@ -105,8 +105,18 @@ Eventos registrados:
 
 A api tem um servidor MCP em `/api/mcp` para ler e editar o conteúdo, ver e desfazer o histórico e listar imagens. O envio de imagem é um POST multipart em `/api/mcp/media`, no campo `file`. Cada edição é publicada na hora.
 
-Ele fica desligado até `MCP_TOKEN` ter pelo menos 32 caracteres (gere com `openssl rand -hex 32`). Só atende a rede local: responde 404 ao que chega pelo túnel do Cloudflare, por um domínio ou de um IP público. Para revogar o acesso, troque o token e recrie o container da api.
+Ele fica desligado até `MCP_TOKEN` ter pelo menos 32 caracteres (gere com `openssl rand -hex 32`). Esse token só vale na rede local: o que chega pelo túnel do Cloudflare, por um domínio ou de um IP público recebe 404, exceto pelo acesso externo descrito abaixo. Para revogar o acesso, troque o token e recrie o container da api.
 
 O `.mcp.json` já aponta para produção (`devprofile`, que lê o token de `DEVPROFILE_MCP_TOKEN`) e para o ambiente de dev (`devprofile-dev`, sem token).
+
+### Acesso externo
+
+Serve para usar o MCP como conector personalizado no Claude. O endereço é `https://<MCP_PUBLIC_HOST>/api/mcp`, em um subdomínio só para isso. O login é feito pelo Cloudflare Access, e a api confere de novo a assinatura, a aplicação e o email. Por fora só dá para ler e criar ou editar rascunhos de currículo por vaga: publicar no site, desfazer e enviar imagens continuam restritos à rede local.
+
+1. No Zero Trust, crie uma aplicação self-hosted para o subdomínio inteiro, com uma política Allow só para o seu email, ligue Managed OAuth em Advanced settings e libere só o redirect `https://claude.ai/api/mcp/auth_callback`.
+2. No `.env`, preencha `MCP_PUBLIC_HOST` (sem `https://`), `MCP_ACCESS_ISSUER` (`https://<time>.cloudflareaccess.com`), `MCP_ACCESS_AUD` (Application Audience Tag) e `MCP_ACCESS_EMAIL`. Atualize o checkout de produção (`git pull`: o `deploy.sh` troca só as imagens, sem mexer no `compose.yaml` nem no Caddyfile) e recrie os containers da api e do Caddy.
+3. Só então adicione o subdomínio ao túnel, apontando para a porta do Caddy.
+
+Sem as três variáveis `MCP_ACCESS_*`, o acesso externo fica desligado. Para cortar o acesso, remova a política ou esvazie uma delas e recrie a api.
 
 Em desenvolvimento, `DEV_OPEN_ADMIN=1` abre o admin e o MCP sem senha e recusa pedidos de fora da rede local. A variável é ignorada com `NODE_ENV=production`. `HOST` define o IP em que a api escuta.

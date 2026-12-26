@@ -162,7 +162,7 @@ export type LanguageContent = z.infer<typeof languageSchema>;
 
 export const siteSettingsSchema = z.object({
   cvProfile: z.enum(cvProfiles),
-  cvFont: z.enum(cvFonts).default('SANS'),
+  cvFont: z.enum(cvFonts).default('SERIF'),
 });
 export type SiteSettingsContent = z.infer<typeof siteSettingsSchema>;
 

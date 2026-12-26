@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { NodeCompiler } from '@myriaddreamin/typst-ts-node-compiler';
+import { CV_TARGET_PAGES } from '@devprofile/shared';
 import type { CvData } from './cv-data.js';
 import { CV_TEMPLATE } from './cv-template.js';
 
@@ -8,7 +9,7 @@ export type RenderedCv = { pdf: Buffer; pages: number; density: number };
 /** Binary-search steps over the spacing scale; 6 steps land within ~1.5%. */
 const SEARCH_STEPS = 6;
 
-// Source Sans 3 (OFL) ships with the api; New Computer Modern is embedded in Typst.
+// Source Sans 3 and Gelasio (both OFL) ship with the api.
 // Same path from src/cv and dist/cv: two levels up is the package root.
 const FONTS_DIR = fileURLToPath(new URL('../../assets/fonts', import.meta.url));
 
@@ -32,13 +33,14 @@ function compile(data: CvData, density: number) {
 }
 
 /**
- * Compiles the CV to PDF with the airiest spacing that still fits on one page,
- * found by binary search (each compile takes a few ms). If even the most compact
- * spacing doesn't fit, the content really needs room, so it uses the airy
- * spacing over two pages instead of cramming.
+ * Compiles the CV to PDF with the airiest spacing that still fits on the target
+ * number of pages, found by binary search (each compile takes a few ms). If even
+ * the most compact spacing doesn't fit, the content really needs room, so it uses
+ * the airy spacing over more pages instead of cramming.
  */
 export function renderCvPdf(data: CvData): RenderedCv {
-  const fits = (density: number) => compile(data, density).doc.numOfPages === 1;
+  const fits = (density: number) =>
+    compile(data, density).doc.numOfPages <= CV_TARGET_PAGES;
 
   if (fits(0)) return finish(data, 0);
   if (!fits(1)) return finish(data, 0);

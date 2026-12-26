@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import request from 'supertest';
 import { hashPassword } from '../src/auth/crypto.js';
 import type { PrismaClient } from '../src/generated/prisma/client.js';
@@ -100,6 +101,100 @@ describe('MCP (e2e)', () => {
     });
   });
 
+  describe('through Cloudflare Access', () => {
+    const ISSUER = 'https://time.cloudflareaccess.com';
+    const AUD = 'aud-do-mcp';
+    let privateKey: CryptoKey;
+
+    const sign = (
+      claims: { iss?: string; aud?: string; email?: string; exp?: string } = {},
+      key = privateKey,
+    ) =>
+      new SignJWT({ email: claims.email ?? EMAIL })
+        .setProtectedHeader({ alg: 'RS256', kid: 'teste' })
+        .setIssuer(claims.iss ?? ISSUER)
+        .setAudience(claims.aud ?? AUD)
+        .setIssuedAt()
+        .setExpirationTime(claims.exp ?? '5m')
+        .sign(key);
+    const remote = (jwt: string, method = 'tools/list', params?: object) =>
+      rpc(method, params)
+        .set('Host', 'mcp.example.com')
+        .set('Cf-Ray', 'abc')
+        .set('Cf-Access-Jwt-Assertion', jwt);
+
+    beforeAll(async () => {
+      const pair = await generateKeyPair('RS256');
+      privateKey = pair.privateKey;
+      const jwk = {
+        ...(await exportJWK(pair.publicKey)),
+        kid: 'teste',
+        alg: 'RS256',
+      };
+      vi.stubGlobal('fetch', async () => Response.json({ keys: [jwk] }));
+    });
+    beforeEach(() => {
+      vi.stubEnv('MCP_ACCESS_ISSUER', ISSUER);
+      vi.stubEnv('MCP_ACCESS_AUD', AUD);
+      vi.stubEnv('MCP_ACCESS_EMAIL', EMAIL);
+    });
+    afterAll(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('lets the owner read and draft CVs, but not publish', async () => {
+      const res = await remote(await sign()).expect(200);
+      expect(res.text).toContain('ler_conteudo');
+      expect(res.text).toContain('editar_curriculo_vaga');
+      expect(res.text).not.toContain('"editar_conteudo"');
+      expect(res.text).not.toContain('"desfazer"');
+
+      const refused = await remote(await sign(), 'tools/call', {
+        name: 'editar_conteudo',
+        arguments: { versao: '', operacoes: [] },
+      });
+      expect(refused.text).toMatch(/not found/i);
+    });
+
+    it('does not take uploads', async () => {
+      for (const path of ['/api/mcp/media', '/api/mcp/MEDIA/']) {
+        await http()
+          .post(path)
+          .set('Cf-Ray', 'abc')
+          .set('Cf-Access-Jwt-Assertion', await sign())
+          .expect(404);
+      }
+    });
+
+    it('refuses any login that is not the owner of this application', async () => {
+      const other = await generateKeyPair('RS256');
+      const tokens = [
+        'lixo',
+        await sign({ email: 'outra@example.com' }),
+        await sign({ aud: 'outra-aplicacao' }),
+        await sign({ iss: 'https://outro.cloudflareaccess.com' }),
+        await sign({ exp: '-5m' }),
+        await sign({}, other.privateKey),
+      ];
+      for (const token of tokens) await remote(token).expect(404);
+      await remote(await sign())
+        .set('Origin', 'https://evil.example')
+        .expect(404);
+    });
+
+    it('is off until every setting is present', async () => {
+      const token = await sign();
+      for (const name of ['ISSUER', 'AUD', 'EMAIL']) {
+        vi.stubEnv(`MCP_ACCESS_${name}`, '');
+        await remote(token).expect(404);
+        vi.stubEnv(
+          `MCP_ACCESS_${name}`,
+          { ISSUER, AUD, EMAIL }[name] as string,
+        );
+      }
+    });
+  });
+
   describe('tools', () => {
     it('edits, publishes, records and undoes a change', async () => {
       const { value: read } = await call('ler_conteudo', { secao: 'profile' });
@@ -149,6 +244,68 @@ describe('MCP (e2e)', () => {
         secao: 'projects',
       });
       expect(after).toEqual(read);
+    });
+
+    it('adapts the CV of a job without touching the portfolio', async () => {
+      const { value: created } = await call('criar_curriculo_vaga', {
+        company: 'Empresa MCP',
+        role: 'Dev',
+      });
+      const edited = await call('editar_curriculo_vaga', {
+        id: created.id,
+        versao: created.version,
+        operacoes: [
+          { op: 'replace', path: '/document/headline', value: 'Para a vaga' },
+        ],
+      });
+      expect(edited.value.document.headline).toBe('Para a vaga');
+      expect(edited.value.report.pages).toBe(2);
+      const profile = await http().get('/api/v1/profile').expect(200);
+      expect(profile.body.data.headline).not.toBe('Para a vaga');
+
+      const invalid = await call('editar_curriculo_vaga', {
+        id: created.id,
+        versao: edited.value.version,
+        operacoes: [
+          {
+            op: 'replace',
+            path: '/document/contacts/0/url',
+            value: 'javascript:alert(1)',
+          },
+        ],
+      });
+      expect(invalid.isError).toBe(true);
+      const { value: list } = await call('listar_curriculos_vagas');
+      expect(list.map((a: { id: string }) => a.id)).toContain(created.id);
+    });
+
+    it('asks before publishing a CV outside two pages', async () => {
+      const { value: read } = await call('ler_conteudo', {
+        secao: 'projects',
+      });
+      const edit = (confirmar_paginas: boolean) =>
+        call('editar_conteudo', {
+          versao: read.versao,
+          confirmar_paginas,
+          operacoes: [
+            {
+              op: 'replace',
+              path: '/projects/0/cvBullets/pt',
+              value: Array(120).fill('Um tópico longo o bastante para ocupar'),
+            },
+          ],
+        });
+      const refused = await edit(false);
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toContain('duas páginas');
+      const { value: after } = await call('ler_conteudo', {
+        secao: 'projects',
+      });
+      expect(after).toEqual(read);
+
+      expect((await edit(true)).isError).toBeFalsy();
+      const { value: history } = await call('historico', { limite: 1 });
+      await call('desfazer', { id: history[0].id });
     });
 
     it('uploads an image and lists it', async () => {

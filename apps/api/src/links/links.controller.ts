@@ -50,6 +50,7 @@ export class LinksController {
   @Get()
   @ApiRoute({
     summary: 'Listar links curtos',
+    description: 'Os links de vagas ficam de fora: eles pertencem à vaga.',
     tags: ['Admin · Links'],
     responses: {
       200: {
@@ -61,6 +62,7 @@ export class LinksController {
   })
   async list() {
     const links = await this.prisma.shortLink.findMany({
+      where: { cvApplication: null },
       orderBy: { createdAt: 'desc' },
     });
     return links.map(toShortLinkDto);

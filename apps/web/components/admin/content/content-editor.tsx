@@ -164,7 +164,7 @@ export function ContentEditor() {
     setStatus((s) => (s.kind === 'saved' ? { kind: 'idle' } : s));
   }, []);
 
-  const save = async () => {
+  const save = async (confirmPages = false) => {
     if (!draft) return;
     const content = normalize(draft);
     const [firstIssue] = findIssues(content);
@@ -177,7 +177,7 @@ export function ContentEditor() {
     try {
       const result = await adminFetch('/content', savedContentSchema, {
         method: 'PUT',
-        body: { content, version },
+        body: { content, version, confirmPages },
       });
       setVersion(result.version);
       setSaved(JSON.stringify(content));
@@ -186,6 +186,8 @@ export function ContentEditor() {
     } catch (err) {
       if (err instanceof AdminApiError && err.code === 'VERSION_CONFLICT') {
         setStatus({ kind: 'conflict' });
+      } else if (err instanceof AdminApiError && err.code === 'CV_PAGES') {
+        if (window.confirm(err.message)) await save(true);
       } else if (err instanceof AdminApiError && err.details.length) {
         setStatus({
           kind: 'error',
@@ -260,7 +262,11 @@ export function ContentEditor() {
           <Button variant="ghost" onClick={discard} disabled={!dirty || saving}>
             <RotateCcw className="size-4" aria-hidden /> Descartar
           </Button>
-          <Button variant="primary" onClick={save} disabled={!dirty || saving}>
+          <Button
+            variant="primary"
+            onClick={() => void save()}
+            disabled={!dirty || saving}
+          >
             <Save className="size-4" aria-hidden />{' '}
             {saving ? 'Salvando…' : 'Salvar e publicar'}
           </Button>

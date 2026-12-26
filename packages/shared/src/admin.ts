@@ -75,6 +75,7 @@ export const saveContentInputSchema = z
     content: portfolioSchema,
     /** The `version` the editor started from; 409 if someone saved in between. */
     version: z.string(),
+    confirmPages: z.boolean().default(false),
   })
   .meta({ id: 'SaveContentInput' });
 export type SaveContentInput = z.input<typeof saveContentInputSchema>;

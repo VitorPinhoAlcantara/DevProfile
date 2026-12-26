@@ -10,6 +10,7 @@ import { AdminGuard } from '../auth/admin.guard.js';
 import { ApiRoute } from '../common/api-route.decorator.js';
 import { ValidQuery } from '../common/validation.js';
 import { CvService } from './cv.service.js';
+import { sendCvFile } from './send-cv-file.js';
 
 const cvQuerySchema = z
   .object({
@@ -32,11 +33,6 @@ const cvQuerySchema = z
   })
   .meta({ id: 'CvQuery' });
 
-const MIME = {
-  pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-};
-
 @Controller()
 export class CvController {
   constructor(private readonly cv: CvService) {}
@@ -45,7 +41,7 @@ export class CvController {
   @ApiRoute({
     summary: 'Currículo (PDF ou Word)',
     description:
-      'Gerado na hora a partir do mesmo conteúdo do site, com Typst. Uma página, coluna única, sem foto: o formato que os sistemas de triagem leem melhor.',
+      'Gerado na hora a partir do mesmo conteúdo do site, com Typst. Duas páginas por padrão, coluna única, sem foto: o formato que os sistemas de triagem leem melhor.',
     tags: ['Currículo'],
     responses: {
       200: { description: 'O arquivo do currículo' },
@@ -61,14 +57,9 @@ export class CvController {
         ? await this.cv.pdf(query.lang, query.link)
         : await this.cv.docx(query.lang, query.link);
     const name = await this.cv.fileName(query.lang, query.format);
-    res.setHeader('Content-Type', MIME[query.format]);
-    res.setHeader(
-      'Content-Disposition',
-      `${query.inline ? 'inline' : 'attachment'}; filename="${name}"`,
-    );
     // Always revalidated (ETag), so a download right after a save is up to date.
     res.setHeader('Cache-Control', 'no-cache');
-    res.send(file);
+    sendCvFile(res, file, query.format, name, query.inline);
   }
 
   @Get('admin/cv/report')

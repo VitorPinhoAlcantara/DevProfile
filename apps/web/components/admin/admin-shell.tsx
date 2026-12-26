@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Briefcase,
   ExternalLink,
   FileDown,
   FileText,
@@ -57,6 +58,13 @@ const nav: {
     icon: FileDown,
     method: 'GET',
     endpoint: '/cv',
+  },
+  {
+    href: '/admin/applications',
+    label: 'Vagas',
+    icon: Briefcase,
+    method: 'POST',
+    endpoint: '/cv/applications',
   },
   {
     href: '/admin/media',

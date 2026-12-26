@@ -73,6 +73,14 @@ enum CvFont {
   SERIF
 }
 
+enum CvApplicationStatus {
+  DRAFT
+  SENT
+  INTERVIEW
+  REJECTED
+  APPROVED
+}
+
 enum AuditAction {
   CREATE
   UPDATE
@@ -271,7 +279,7 @@ model Language {
 model SiteSettings {
   id               Int       @id @default(1)
   cvProfile        CvProfile @default(JUNIOR)
-  cvFont           CvFont    @default(SANS)
+  cvFont           CvFont    @default(SERIF)
   contentUpdatedAt DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }
@@ -358,4 +366,26 @@ model ShortLink {
   note        String?
   clicks      Int      @default(0)
   createdAt   DateTime @default(now())
+
+  cvApplication CvApplication?
+}
+
+model CvApplication {
+  id          String              @id @default(uuid(7))
+  company     String
+  role        String
+  jobUrl      String?
+  description String
+  notes       String
+  status      CvApplicationStatus @default(DRAFT)
+  document    Json
+  linkId      String?             @unique
+  link        ShortLink?          @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  sentAt      DateTime?
+  sentPdf     Bytes?
+  sentDocx    Bytes?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([createdAt])
 }

@@ -144,13 +144,16 @@ export class AdminController {
   @ApiRoute({
     summary: 'Salvar o portfólio',
     description:
-      'Substitui todo o conteúdo, registra o histórico e atualiza o site. Responde 409 `VERSION_CONFLICT` se o conteúdo mudou desde a leitura.',
+      'Substitui todo o conteúdo, registra o histórico e atualiza o site. Responde 409 `VERSION_CONFLICT` se o conteúdo mudou desde a leitura e 409 `CV_PAGES` se o currículo sair de duas páginas e `confirmPages` não vier.',
     tags: ['Admin · Conteúdo'],
     responses: {
       200: { description: 'Nova versão', schema: savedContentSchema },
       400: { description: 'Conteúdo inválido', schema: apiErrorSchema },
       401: unauthorized,
-      409: { description: 'Versão desatualizada', schema: apiErrorSchema },
+      409: {
+        description: 'Versão desatualizada ou currículo fora de duas páginas',
+        schema: apiErrorSchema,
+      },
     },
   })
   saveContent(
@@ -158,7 +161,9 @@ export class AdminController {
     input: z.infer<typeof saveContentInputSchema>,
     @CurrentAdmin() user: User,
   ) {
-    return this.content.save(input.content, input.version, user);
+    return this.content.save(input.content, input.version, user, {
+      confirmPages: input.confirmPages,
+    });
   }
 
   @Get('history')

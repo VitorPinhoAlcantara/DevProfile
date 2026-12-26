@@ -4,6 +4,18 @@
 	auto_https off
 }
 
+http://{$MCP_PUBLIC_HOST:mcp.invalid}:80 {
+	@plainHttp header Cf-Visitor *"scheme":"http"*
+	redir @plainHttp https://{host}{uri} 308
+
+	handle /api/mcp {
+		reverse_proxy api:3001
+	}
+	handle {
+		respond 404
+	}
+}
+
 :80 {
 	encode zstd gzip
 

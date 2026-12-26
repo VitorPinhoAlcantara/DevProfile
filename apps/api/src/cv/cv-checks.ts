@@ -1,6 +1,6 @@
 import { extractText } from 'unpdf';
-import type { CvCheck } from '@devprofile/shared';
-import type { CvData } from './cv-data.js';
+import { CV_TARGET_PAGES, type CvCheck } from '@devprofile/shared';
+import { type CvData, visibleSections } from './cv-data.js';
 
 // The automatable part of the checklist in the CV research report: what a parser
 // will read from the PDF, plus the content rules with the most evidence behind them.
@@ -22,20 +22,17 @@ export async function checkCv(
 
   add({
     id: 'pages',
-    // One page when it fits; two are fine when the content needs them.
-    status: pages <= 2 ? 'pass' : 'fail',
-    label: pt ? 'Até duas páginas' : 'Two pages at most',
+    status: pages === CV_TARGET_PAGES ? 'pass' : 'warn',
+    label: 'Duas páginas',
     detail:
-      pages === 1
-        ? 'Uma página, com o espaçamento mais confortável que coube.'
-        : pages === 2
-          ? 'Duas páginas: o conteúdo não coube em uma sem apertar a leitura.'
-          : `${pages} páginas. Corte bullets, projetos ou skills marcados para o currículo.`,
+      pages < CV_TARGET_PAGES
+        ? 'Só uma página. Inclua mais itens ou bullets para chegar a duas.'
+        : pages > CV_TARGET_PAGES
+          ? `${pages} páginas. Corte bullets, projetos ou habilidades para voltar a duas.`
+          : null,
   });
 
-  const headings = data.order
-    .filter((key) => key !== 'intro' || data.intro !== '')
-    .map((key) => data.headings[key]);
+  const headings = visibleSections(data).map((key) => data.headings[key]);
   // Each heading must appear after the previous one (searching forward, so a word
   // like "experiência" inside the summary doesn't count as the heading).
   // Headings are printed in capitals, so compare without case.
@@ -60,7 +57,9 @@ export async function checkCv(
   const expected = new Set(
     JSON.stringify(data).match(/[^\p{ASCII}–—·•]/gu) ?? [],
   );
-  const missing = [...expected].filter((char) => !flat.includes(char));
+  const missing = [...expected].filter(
+    (char) => !upper.includes(char.toUpperCase()),
+  );
   const garbled = flat.includes('�') || flat.includes('(cid:');
   add({
     id: 'characters',
@@ -78,7 +77,7 @@ export async function checkCv(
   add({
     id: 'links',
     status: unprinted.length === 0 ? 'pass' : 'warn',
-    label: 'Contatos impressos como texto (além de clicáveis)',
+    label: 'Contatos legíveis como texto (além de clicáveis)',
     detail: unprinted.length ? unprinted.map((c) => c.text).join(', ') : null,
   });
 

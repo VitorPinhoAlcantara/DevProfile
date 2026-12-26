@@ -9,59 +9,55 @@ import {
   TabStopType,
   TextRun,
 } from 'docx';
-import type { CvData, CvLink, CvSectionKey } from './cv-data.js';
+import type { CvSectionKey } from '@devprofile/shared';
+import { type CvData, visibleSections } from './cv-data.js';
 
 // Word version of the same CV. Gupy says it reads .docx best, so this mirrors the
 // PDF with plain paragraphs only: no tables, text boxes, headers or images.
 
-const FONT = 'Calibri';
+const ACCENT = '1E40AF';
+const MUTED = '4B5563';
 const SIZE = 21; // half-points: 10.5pt
 // A4 is 11906 twips wide; 1.4 cm margins are ~794 twips each.
 const MARGIN = 794;
 const RIGHT_TAB = 11906 - MARGIN * 2;
 
-const run = (
-  text: string,
-  opts: { bold?: boolean; italics?: boolean; size?: number } = {},
-) =>
-  new TextRun({
-    text,
-    font: FONT,
-    size: opts.size ?? SIZE,
-    bold: opts.bold,
-    italics: opts.italics,
-  });
+const BULLET_RIGHT = 1700;
+const SKILL_TAB = 2300;
+const MIDDLE = Math.round(RIGHT_TAB / 2);
 
-const linkRun = (item: CvLink, size = SIZE) =>
-  item.url
+type RunOptions = {
+  bold?: boolean;
+  italics?: boolean;
+  size?: number;
+  color?: string;
+};
+
+const run = (text: string, options: RunOptions = {}) =>
+  new TextRun({ text, size: SIZE, ...options });
+
+const linkRun = (
+  text: string,
+  url: string | null | undefined,
+  options: RunOptions = {},
+) =>
+  url
     ? new ExternalHyperlink({
-        link: item.url,
+        link: url,
         children: [
-          new TextRun({
-            text: item.text,
-            font: FONT,
-            size,
-            style: 'Hyperlink',
-          }),
+          new TextRun({ text, size: SIZE, underline: {}, ...options }),
         ],
       })
-    : run(item.text, { size });
+    : run(text, options);
 
 const heading = (title: string) =>
   new Paragraph({
+    keepNext: true,
     spacing: { before: 200, after: 80 },
     border: {
-      bottom: { style: BorderStyle.SINGLE, size: 6, color: '000000', space: 2 },
+      top: { style: BorderStyle.SINGLE, size: 6, color: ACCENT, space: 6 },
     },
-    children: [
-      new TextRun({
-        text: title,
-        font: FONT,
-        size: 23,
-        bold: true,
-        smallCaps: true,
-      }),
-    ],
+    children: [run(title.toUpperCase(), { color: ACCENT, size: 20 })],
   });
 
 const headline = (
@@ -69,114 +65,112 @@ const headline = (
   date: string | null,
 ) =>
   new Paragraph({
-    spacing: { before: 80 },
+    keepNext: true,
+    spacing: { before: 120, after: 40 },
     tabStops: [{ type: TabStopType.RIGHT, position: RIGHT_TAB }],
-    children: date ? [...children, run(`\t${date}`)] : children,
+    children: date
+      ? [...children, run(`\t${date}`, { color: MUTED })]
+      : children,
   });
 
 const bullet = (text: string) =>
   new Paragraph({
     numbering: { reference: 'bullets', level: 0 },
+    indent: { left: 240, hanging: 180, right: BULLET_RIGHT },
     children: [run(text)],
   });
 
-const plain = (children: (TextRun | ExternalHyperlink)[]) =>
-  new Paragraph({ children });
+const plain = (text: string) => new Paragraph({ children: [run(text)] });
 
-function sectionParagraphs(key: CvSectionKey, data: CvData): Paragraph[] {
-  const title = data.headings[key];
+function sectionContent(key: CvSectionKey, data: CvData): Paragraph[] {
   switch (key) {
     case 'intro':
-      return data.intro ? [heading(title), plain([run(data.intro)])] : [];
+      return [plain(data.intro)];
     case 'skills':
-      return data.skills.length
-        ? [
-            heading(title),
-            ...data.skills.map((s) =>
-              plain([run(`${s.label}: `, { bold: true }), run(s.items)]),
-            ),
-          ]
-        : [];
+      return data.skills.map(
+        (s) =>
+          new Paragraph({
+            spacing: { after: 60 },
+            indent: { left: SKILL_TAB, hanging: SKILL_TAB },
+            tabStops: [{ type: TabStopType.LEFT, position: SKILL_TAB }],
+            children: [
+              run(s.label, { color: MUTED }),
+              run(`\t${s.items.join('  •  ')}`),
+            ],
+          }),
+      );
     case 'experience':
-      return data.experience.length
-        ? [
-            heading(title),
-            ...data.experience.flatMap((job) => [
-              headline(
-                [
-                  run(job.role, { bold: true }),
-                  run(
-                    ` — ${job.company}${job.detail ? ` (${job.detail})` : ''}`,
-                  ),
-                ],
-                job.period,
-              ),
-              ...job.bullets.map(bullet),
-            ]),
-          ]
-        : [];
+      return data.experience.flatMap((job) => [
+        headline(
+          [run(`${job.role}, ${job.company}`, { bold: true })],
+          job.period,
+        ),
+        ...job.bullets.map(bullet),
+      ]);
     case 'projects':
-      return data.projects.length
-        ? [
-            heading(title),
-            ...data.projects.flatMap((p) => [
-              headline(
-                [
-                  run(p.name, { bold: true }),
-                  ...(p.stack
-                    ? [run(' | '), run(p.stack, { italics: true })]
-                    : []),
-                  ...(p.link ? [run(' | '), linkRun(p.link)] : []),
-                ],
-                p.period,
-              ),
-              ...p.bullets.map(bullet),
-            ]),
-          ]
-        : [];
+      return data.projects.flatMap((p) => [
+        headline(
+          [
+            linkRun(p.name, p.link?.url, { bold: true }),
+            ...(p.stack ? [run(` | ${p.stack}`, { bold: true })] : []),
+          ],
+          p.period,
+        ),
+        ...p.bullets.map(bullet),
+      ]);
     case 'education':
-      return data.education.length
-        ? [
-            heading(title),
-            ...data.education.flatMap((e) => [
-              headline([run(e.degree, { bold: true })], e.period),
-              plain([run(e.institution)]),
-            ]),
-          ]
-        : [];
+      return data.education.flatMap((e) => [
+        headline(
+          [run(`${e.degree}, ${e.institution}`, { bold: true })],
+          e.period,
+        ),
+        ...(e.detail ? [plain(e.detail)] : []),
+      ]);
     case 'certifications':
-      return data.certifications.length
-        ? [
-            heading(title),
-            ...data.certifications.map((c) =>
-              headline(
-                [
-                  run(c.name, { bold: true }),
-                  run(` — ${c.issuer}`),
-                  ...(c.link ? [run(' ('), linkRun(c.link), run(')')] : []),
-                ],
-                c.date,
-              ),
-            ),
-          ]
-        : [];
+      return data.certifications.flatMap((c) => [
+        headline([linkRun(c.name, c.link?.url, { bold: true })], c.period),
+        plain(c.detail),
+      ]);
     case 'languages':
-      return data.languages.length
-        ? [heading(title), plain([run(data.languages.join(' · '))])]
-        : [];
+      return Array.from(
+        { length: Math.ceil(data.languages.length / 2) },
+        (_, row) =>
+          new Paragraph({
+            tabStops: [
+              { type: TabStopType.RIGHT, position: MIDDLE - 200 },
+              { type: TabStopType.LEFT, position: MIDDLE + 200 },
+              { type: TabStopType.RIGHT, position: RIGHT_TAB },
+            ],
+            children: data.languages
+              .slice(row * 2, row * 2 + 2)
+              .flatMap((l, column) => [
+                run(`${column ? '\t' : ''}${l.name}`),
+                run(`\t${l.level}`, { color: MUTED }),
+              ]),
+          }),
+      );
   }
 }
 
 export async function renderCvDocx(data: CvData): Promise<Buffer> {
   const contactRuns = data.contacts.flatMap((c, i) => [
-    ...(i > 0 ? [run('  ·  ', { size: 19 })] : []),
-    linkRun(c, 19),
+    ...(i > 0 ? [run('  •  ', { color: MUTED })] : []),
+    linkRun(c.text, c.url, { color: MUTED }),
   ]);
 
   const doc = new Document({
     title: data.title,
     creator: data.name,
-    styles: { default: { document: { run: { font: FONT, size: SIZE } } } },
+    styles: {
+      default: {
+        document: {
+          run: {
+            font: data.font === 'serif' ? 'Georgia' : 'Calibri',
+            size: SIZE,
+          },
+        },
+      },
+    },
     numbering: {
       config: [
         {
@@ -204,13 +198,31 @@ export async function renderCvDocx(data: CvData): Promise<Buffer> {
         children: [
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            children: [run(data.name, { bold: true, size: 42 })],
+            children: [run(data.name, { bold: true, size: 38, color: ACCENT })],
           }),
+          ...(data.headline
+            ? [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 60, after: 60 },
+                  children: [
+                    run(data.headline, {
+                      italics: true,
+                      color: MUTED,
+                      size: 22,
+                    }),
+                  ],
+                }),
+              ]
+            : []),
           new Paragraph({
             alignment: AlignmentType.CENTER,
             children: contactRuns,
           }),
-          ...data.order.flatMap((key) => sectionParagraphs(key, data)),
+          ...visibleSections(data).flatMap((key) => [
+            heading(data.headings[key]),
+            ...sectionContent(key, data),
+          ]),
         ],
       },
     ],

@@ -69,6 +69,6 @@ export const languageLevelLabels: Record<
 };
 
 export const cvProfileLabels: Record<(typeof cvProfiles)[number], string> = {
-  JUNIOR: 'Júnior — Resumo e Habilidades primeiro',
-  INTERNSHIP: 'Estágio — Objetivo e Formação primeiro',
+  JUNIOR: 'Júnior: Resumo e Experiência primeiro',
+  INTERNSHIP: 'Estágio: Objetivo e Formação primeiro',
 };

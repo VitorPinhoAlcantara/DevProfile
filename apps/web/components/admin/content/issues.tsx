@@ -52,7 +52,7 @@ type RawIssue = {
   path: PropertyKey[];
 };
 
-function issueMessage(issue: RawIssue) {
+export function issueMessage(issue: RawIssue) {
   if (issue.code === 'too_small') return 'Preencha este campo.';
   if (issue.code === 'custom') return issue.message;
   if (issue.code === 'invalid_format') {

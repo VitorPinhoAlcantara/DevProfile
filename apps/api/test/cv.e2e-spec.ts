@@ -2,8 +2,13 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { extractText } from 'unpdf';
 import { portfolioSchema } from '@devprofile/shared';
+import { renderCvPdf } from '../src/cv/cv-renderer.js';
 import { CvService } from '../src/cv/cv.service.js';
-import { buildCvData, cvLinkTargets } from '../src/cv/cv-data.js';
+import {
+  buildCvData,
+  buildCvDocument,
+  cvLinkTargets,
+} from '../src/cv/cv-data.js';
 import type { PrismaClient } from '../src/generated/prisma/client.js';
 import { portfolioSeed } from '../prisma/seed-data.js';
 import { createTestApp, createTestPrisma, loadSeed } from './utils.js';
@@ -32,7 +37,7 @@ describe('CV (e2e)', () => {
     await prisma?.$disconnect();
   });
 
-  it('downloads a one-page PDF whose text a parser can read, accents included', async () => {
+  it('downloads a PDF whose text a parser can read, accents included', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/v1/cv?lang=pt-BR')
       .buffer(true)
@@ -99,7 +104,7 @@ describe('CV (e2e)', () => {
 
   it('names every external CV link so a short link can route it', () => {
     const content = portfolioSchema.parse(portfolioSeed);
-    const targets = cvLinkTargets(content);
+    const targets = cvLinkTargets(buildCvDocument(content, 'pt-BR'));
     expect(targets.get('github')).toMatch(/^https:\/\/github\.com\//);
     expect(targets.get('linkedin')).toMatch(/linkedin\.com/);
     expect([...targets.values()].every((href) => href.startsWith('http'))).toBe(
@@ -111,6 +116,20 @@ describe('CV (e2e)', () => {
     expect(data.contacts.map((c) => c.url)).toContain(
       'mailto:vitoralcantara1722@gmail.com',
     );
+  });
+
+  it('fills two pages, going over only when the content cannot fit', () => {
+    const content = portfolioSchema.parse(portfolioSeed);
+    const data = buildCvData(content, 'pt-BR');
+    expect(renderCvPdf(data).pages).toBe(2);
+
+    const dense = { ...data, projects: Array(12).fill(data.projects[0]) };
+    const squeezed = renderCvPdf(dense);
+    expect(squeezed.pages).toBe(2);
+    expect(squeezed.density).toBeGreaterThan(0);
+
+    const huge = { ...data, projects: Array(40).fill(data.projects[0]) };
+    expect(renderCvPdf(huge).pages).toBeGreaterThan(2);
   });
 
   it('rejects an unknown format', async () => {

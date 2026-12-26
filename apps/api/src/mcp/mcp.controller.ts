@@ -11,6 +11,7 @@ import {
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import type { Request, Response } from 'express';
+import { isLocalRequest } from '../common/local-network.js';
 import { MediaStorage } from '../media/media-storage.js';
 import { ImageUploadInterceptor, saveUpload } from '../media/media-upload.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -22,15 +23,20 @@ import { McpService } from './mcp.service.js';
 export class McpController {
   private readonly storage: MediaStorage;
   private readonly handler: ReturnType<typeof toNodeHandler>;
+  private readonly remoteHandler: ReturnType<typeof toNodeHandler>;
 
   constructor(mcp: McpService, prisma: PrismaService) {
     this.storage = new MediaStorage(prisma);
     this.handler = toNodeHandler(createMcpHandler(() => mcp.createServer()));
+    this.remoteHandler = toNodeHandler(
+      createMcpHandler(() => mcp.createRemoteServer()),
+    );
   }
 
   @All()
   async handle(@Req() req: Request, @Res() res: Response) {
-    await this.handler(req, res, req.body);
+    const handler = isLocalRequest(req) ? this.handler : this.remoteHandler;
+    await handler(req, res, req.body);
   }
 
   @Post('media')
